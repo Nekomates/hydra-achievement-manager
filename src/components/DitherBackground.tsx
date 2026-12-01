@@ -59,7 +59,7 @@ const DitherBackground: React.FC<DitherBackgroundProps> = ({
     const dotG = Math.round(pg * 0.65 + fg * 0.35);
     const dotB = Math.round(pb * 0.65 + fb * 0.35);
 
-    const PIXEL_SCALE = 4;
+    const PIXEL_SCALE = 3;
     let width = 0;
     let height = 0;
     let imageData: ImageData | null = null;
@@ -104,7 +104,7 @@ const DitherBackground: React.FC<DitherBackgroundProps> = ({
       const data = imageData.data;
       const px = pointerRef.current.x;
       const py = pointerRef.current.y;
-      const maxAlpha = Math.round(38 * intensity);
+      const maxAlpha = Math.round(44 * intensity);
 
       for (let y = 0; y < height; y++) {
         const ny = y / height;
@@ -113,7 +113,7 @@ const DitherBackground: React.FC<DitherBackgroundProps> = ({
         for (let x = 0; x < width; x++) {
           const nx = x / width;
 
-          // Multi-wave organic field + radial focus around cursor/center
+          // Multi-wave organic field + radial focus around cursor
           const wave1 = Math.sin(nx * 5.2 + t * 1.15) * Math.cos(ny * 4.4 - t * 0.9);
           const wave2 = Math.sin((nx + ny) * 6.5 - t * 0.8) * 0.5;
           const wave3 = Math.cos((nx - ny) * 4.0 + t * 0.65) * 0.35;
@@ -121,16 +121,16 @@ const DitherBackground: React.FC<DitherBackgroundProps> = ({
           const dx = nx - px;
           const dy = (ny - py) * (height / Math.max(1, width));
           const dist = Math.sqrt(dx * dx + dy * dy);
-          const cursorGlow = Math.exp(-dist * dist * 6.5) * 0.35;
+          const cursorGlow = Math.exp(-dist * dist * 8.0) * 0.34;
 
-          // Edge vignette so dithering frames the content cleanly
+          // Keep center/background clean by leaving troughs at 0 and accentuating crests
           const edgeFade = Math.sin(nx * Math.PI) * 0.45 + 0.55;
-          const verticalFade = 1 - Math.abs(ny - 0.42) * 0.7;
-
-          const field =
-            ((wave1 + wave2 + wave3) * 0.23 + 0.34 + cursorGlow) *
+          const verticalFade = 1 - Math.abs(ny - 0.45) * 0.65;
+          const raw =
+            ((wave1 + wave2 + wave3) * 0.24 + 0.14 + cursorGlow) *
             edgeFade *
             Math.max(0.15, verticalFade);
+          const field = Math.pow(Math.max(0, raw), 1.65);
 
           const threshold = bayerRow[x & 7];
           const idx = (y * width + x) * 4;

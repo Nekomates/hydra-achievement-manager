@@ -198,7 +198,7 @@ const SetupWizard: React.FC<{ onFinish: () => void; isWindowMaximized?: boolean 
       <TitleBar />
 
       <div className="relative flex-1 min-h-0 flex flex-col bg-panel rounded-(--radius-panel) border-[0.5px] border-border mx-2 mb-2 mt-0 overflow-hidden">
-        <DitherBackground intensity={step === 1 ? 0.85 : 0.3} themeKey={theme} />
+        <DitherBackground intensity={0.85} themeKey={theme} />
 
         {/* Top stepper */}
       <header className="relative z-10 w-full max-w-3xl mx-auto px-6 pt-6 pb-4 shrink-0">
