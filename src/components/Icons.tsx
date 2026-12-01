@@ -1,50 +1,56 @@
-
 import React from 'react';
+import {
+  Gamepad2, Library, Search, Settings, ArrowRight, ArrowUpDown, ArrowUp, ArrowDown,
+  Trophy, X, Minus, Square, Copy, Check, TriangleAlert, LockOpen, Upload, Code,
+  Languages, Info, Save, Palette, Sun, Moon, ChevronLeft, ChevronRight, Menu,
+  PanelLeftOpen, Pencil, Trash2, Mouse, Server, RefreshCw, Bug, Tag, Folder,
+  AArrowDown, Type, AArrowUp, Eye, EyeOff, List, LayoutGrid, Power
+} from 'lucide-react';
 
 interface IconProps {
   className?: string;
   style?: React.CSSProperties;
 }
 
-const MaterialIcon: React.FC<IconProps & { iconName: string }> = ({ className, style, iconName }) => (
-  <span className={`material-symbols-outlined ${className}`} style={style}>
-    {iconName}
-  </span>
-);
+type LucideIconComponent = React.ComponentType<any>;
 
-export const GameIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="joystick" />;
-export const LibraryIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="auto_stories" />;
-export const SearchIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="travel_explore" />;
-export const SettingsIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="settings" />;
-export const ArrowRightIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="arrow_forward" />;
-export const SortIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="swap_vert" />;
-export const SortAscendingIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="arrow_upward" />;
-export const SortDescendingIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="arrow_downward" />;
-export const PlatinumIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="emoji_events" />;
-export const CloseIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="close" />;
-export const MinimizeIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="remove" />;
-export const MaximizeIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="fullscreen" />;
-export const RestoreIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="fullscreen_exit" />;
-export const TrophyIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="emoji_events" />;
-export const CheckIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="check" />;
-export const WarningIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="warning" />;
-export const LockIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="lock_open" />;
-export const ExportIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="upload" />;
-export const ApiIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="code" />;
-export const LanguageIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="language" />;
-export const InfoIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="info" />;
-export const SaveIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="save" />;
-export const PaletteIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="palette" />;
-export const LightModeIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="light_mode" />;
-export const DarkModeIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="dark_mode" />;
-export const ChevronLeftIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="chevron_left" />;
-export const ChevronRightIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="chevron_right" />;
-export const MenuIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="menu" />;
-export const MenuOpenIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="menu_open" />;
-export const EditIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="edit" />;
-export const DeleteIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="delete" />;
-export const MouseIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="mouse" />;
-export const SteamIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="dns" />;
+const from = (Icon: LucideIconComponent): React.FC<IconProps> => (props) => {
+  return <Icon width="1em" height="1em" {...props} />;
+};
+
+export const GameIcon = from(Gamepad2);
+export const LibraryIcon = from(Library);
+export const SearchIcon = from(Search);
+export const SettingsIcon = from(Settings);
+export const ArrowRightIcon = from(ArrowRight);
+export const SortIcon = from(ArrowUpDown);
+export const SortAscendingIcon = from(ArrowUp);
+export const SortDescendingIcon = from(ArrowDown);
+export const PlatinumIcon = from(Trophy);
+export const CloseIcon = from(X);
+export const MinimizeIcon = from(Minus);
+export const MaximizeIcon = from(Square);
+export const RestoreIcon = from(Copy);
+export const TrophyIcon = from(Trophy);
+export const CheckIcon = from(Check);
+export const WarningIcon = from(TriangleAlert);
+export const LockIcon = from(LockOpen);
+export const ExportIcon = from(Upload);
+export const ApiIcon = from(Code);
+export const LanguageIcon = from(Languages);
+export const InfoIcon = from(Info);
+export const SaveIcon = from(Save);
+export const PaletteIcon = from(Palette);
+export const LightModeIcon = from(Sun);
+export const DarkModeIcon = from(Moon);
+export const ChevronLeftIcon = from(ChevronLeft);
+export const ChevronRightIcon = from(ChevronRight);
+export const MenuIcon = from(Menu);
+export const MenuOpenIcon = from(PanelLeftOpen);
+export const EditIcon = from(Pencil);
+export const DeleteIcon = from(Trash2);
+export const MouseIcon = from(Mouse);
+export const SteamIcon = from(Server);
 export const HydraIcon: React.FC<IconProps> = (props) => (
   <svg
     {...props}
@@ -63,8 +69,32 @@ export const HydraIcon: React.FC<IconProps> = (props) => (
     <path d="M189.5 272.5h3q2.195 5.407 4.5 11 1.665 2.614 4.5 4a348 348 0 0 0-29.5 28 10.3 10.3 0 0 0-1.5 4q1.32 7.485 2.5 15a101.6 101.6 0 0 0 11.5 12.5 64.2 64.2 0 0 0 16 0 161 161 0 0 1 11-10.5q2.928-15.99-3-31l1-1a36 36 0 0 1 8.5 5 32.5 32.5 0 0 0 3 7 542 542 0 0 1 2.5 24 57.4 57.4 0 0 1-3.5 13 163 163 0 0 0-10.5 11l-18 6a397 397 0 0 0-24-11.5q-22.788-22.436-11.5-52.5a199 199 0 0 0 13-20 389 389 0 0 1 20.5-14M273.5 272.5a96.8 96.8 0 0 1 23.5 15l13 20a205 205 0 0 0 4.5 21.5 178 178 0 0 0-5.5 16.5 94 94 0 0 0-10 13 628 628 0 0 0-25 12 267 267 0 0 0-17.5-5.5q-7.53-6.992-13-14a3.65 3.65 0 0 0 1-1.5 93 93 0 0 0-3-9 489 489 0 0 1 4.5-28q4.06-6.638 11.5-7.5-5.73 15.188-3.5 31.5a78 78 0 0 1 10.5 10.5 72.5 72.5 0 0 0 17 0 86 86 0 0 1 10.5-11.5 84.6 84.6 0 0 0 3-18 165.4 165.4 0 0 0-31.5-29.5q7.053-6.327 10-15.5" />
   </svg>
 );
-export const UpdateIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="update" />;
-export const BugIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="bug_report" />;
+export const UpdateIcon = from(RefreshCw);
+export const BugIcon = from(Bug);
+export const TagIcon = from(Tag);
+export const FolderIcon = from(Folder);
+export const TextDecreaseIcon = from(AArrowDown);
+export const TextFieldsIcon = from(Type);
+export const TextIncreaseIcon = from(AArrowUp);
+export const VisibilityIcon = from(Eye);
+export const VisibilityOffIcon = from(EyeOff);
+export const GridViewIcon = from(LayoutGrid);
+export const ListViewIcon = from(List);
+export const PowerIcon = from(Power);
+
+export const GithubIcon: React.FC<IconProps> = (props) => (
+  <svg
+    {...props}
+    viewBox="0 0 24 24"
+    xmlns="http://www.w3.org/2000/svg"
+    fill="currentColor"
+    width="1em"
+    height="1em"
+    aria-hidden="true"
+  >
+    <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
+  </svg>
+);
 
 export const SteamBrandIcon: React.FC<IconProps> = (props) => (
   <svg
@@ -77,6 +107,7 @@ export const SteamBrandIcon: React.FC<IconProps> = (props) => (
     <path d="M18.102 12.129c0-0 0-0 0-0.001 0-1.564 1.268-2.831 2.831-2.831s2.831 1.268 2.831 2.831c0 1.564-1.267 2.831-2.831 2.831-0 0-0 0-0.001 0h0c-0 0-0 0-0.001 0-1.563 0-2.83-1.267-2.83-2.83 0-0 0-0 0-0.001v0zM24.691 12.135c0-2.081-1.687-3.768-3.768-3.768s-3.768 1.687-3.768 3.768c0 2.081 1.687 3.768 3.768 3.768v0c2.080-0.003 3.765-1.688 3.768-3.767v-0zM10.427 23.76l-1.841-0.762c0.524 1.078 1.611 1.808 2.868 1.808 1.317 0 2.448-0.801 2.93-1.943l0.008-0.021c0.155-0.362 0.246-0.784 0.246-1.226 0-1.757-1.424-3.181-3.181-3.181-0.405 0-0.792 0.076-1.148 0.213l0.022-0.007 1.903 0.787c0.852 0.364 1.439 1.196 1.439 2.164 0 1.296-1.051 2.347-2.347 2.347-0.324 0-0.632-0.066-0.913-0.184l0.015 0.006zM15.974 1.004c-7.857 0.001-14.301 6.046-14.938 13.738l-0.004 0.054 8.038 3.322c0.668-0.462 1.495-0.737 2.387-0.737 0.001 0 0.002 0 0.002 0h-0c0.079 0 0.156 0.005 0.235 0.008l3.575-5.176v-0.074c0.003-3.12 2.533-5.648 5.653-5.648 3.122 0 5.653 2.531 5.653 5.653s-2.531 5.653-5.653 5.653h-0.131l-5.094 3.638c0 0.065 0.005 0.131 0.005 0.199 0 0.001 0 0.002 0 0.003 0 2.342-1.899 4.241-4.241 4.241-2.047 0-3.756-1.451-4.153-3.38l-0.005-0.027-5.755-2.383c1.841 6.345 7.601 10.905 14.425 10.905 8.281 0 14.994-6.713 14.994-14.994s-6.713-14.994-14.994-14.994c-0 0-0.001 0-0.001 0h0z" />
   </svg>
 );
+
 export const RetroAchievementsIcon: React.FC<IconProps> = (props) => (
   <svg
     {...props}
@@ -93,26 +124,6 @@ export const RetroAchievementsIcon: React.FC<IconProps> = (props) => (
         </g>
       </g>
     </g>
-  </svg>
-);
-export const TagIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="local_offer" />;
-export const FolderIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="folder" />;
-export const TextDecreaseIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="text_decrease" />;
-export const TextFieldsIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="text_fields" />;
-export const TextIncreaseIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="text_increase" />;
-export const VisibilityIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="visibility" />;
-export const VisibilityOffIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="visibility_off" />;
-
-
-export const GithubIcon: React.FC<IconProps> = (props) => (
-  <svg
-    {...props}
-    viewBox="0 0 16 16"
-    fill="currentColor"
-    xmlns="http://www.w3.org/2000/svg"
-    aria-hidden="true"
-  >
-    <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
   </svg>
 );
 
@@ -203,7 +214,6 @@ export const ChinaFlagIcon: React.FC<IconProps> = (props) => (
   </svg>
 );
 
-
 export const JapanFlagIcon: React.FC<IconProps> = (props) => (
   <svg {...props} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" aria-hidden="true">
     <rect width="900" height="600" fill="#fff" />
@@ -239,8 +249,3 @@ export const SpainFlagIcon: React.FC<IconProps> = (props) => (
     <rect width="750" height="250" y="125" fill="#ffc400" />
   </svg>
 );
-
-export const GridViewIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="grid_on" />;
-
-export const ListViewIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="list_alt" />;
-export const PowerIcon: React.FC<IconProps> = (props) => <MaterialIcon {...props} iconName="power_settings_new" />;
