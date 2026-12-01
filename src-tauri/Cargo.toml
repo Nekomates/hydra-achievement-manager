@@ -24,24 +24,33 @@ base64 = "0.22"
 log = "0.4"
 tauri = { version = "2", features = [] }
 tauri-plugin-log = "2"
-tauri-plugin-shell = "2"
 tauri-plugin-dialog = "2"
-tauri-plugin-fs = "2"
 tauri-plugin-http = { version = "2", default-features = false, features = ["native-tls", "http2", "charset", "macos-system-configuration", "cookies"] }
 tauri-plugin-opener = "2"
 tauri-plugin-process = "2"
-tokio = { version = "1", features = ["full"] }
-reqwest = { version = "0.12", default-features = false, features = ["json", "native-tls", "gzip", "brotli"] }
+# Only tokio::time::sleep is used; Tauri already enables the runtime features.
+tokio = { version = "1", default-features = false, features = ["time"] }
+# gzip is enough for the Steam/Hydra/RA APIs; brotli pulls extra code for nothing.
+reqwest = { version = "0.12", default-features = false, features = ["json", "native-tls", "gzip"] }
 notify = "6.1"
 chrono = "0.4"
-image = "0.25"
+# Only PNG (app icon) and JPEG (achievement export) are needed.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 dirs = "5.0"
 anyhow = "1.0"
 md-5 = "0.10"
 rand = "0.8"
 urlencoding = "2.1"
-steamworks = "0.13"
-dotenv = "0.15.0"
-sysinfo = "0.33"
-keyring = { version = "3", features = ["apple-native", "crypto-rust", "sync-secret-service"] }
+steamworks = "0.13.1"
+keyring = { version = "3", default-features = false }
 snap = "1.1.1"
+
+# Native keyring backend per platform — avoids compiling all backends at once.
+[target.'cfg(target_os = "windows")'.dependencies]
+keyring = { version = "3", default-features = false, features = ["windows-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", default-features = false, features = ["linux-native-sync-persistent", "crypto-rust"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", default-features = false, features = ["apple-native"] }

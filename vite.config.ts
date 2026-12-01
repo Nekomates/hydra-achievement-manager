@@ -20,6 +20,12 @@ export default defineConfig(({ mode }) => {
       port: 5173, // Alinhado com tauri.conf.json
       host: '0.0.0.0',
       strictPort: true,
+      watch: {
+        // Cargo writes/locks DLLs under src-tauri/target while `tauri dev`
+        // compiles the backend. On Windows, watching them throws EBUSY and
+        // kills Vite, so exclude the Rust build output entirely.
+        ignored: ['**/src-tauri/target/**'],
+      },
     },
 
     // Env variables starting with VITE_ are exposed to the source code
