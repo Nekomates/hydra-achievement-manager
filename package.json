@@ -1,8 +1,8 @@
 {
   "name": "ProjectHAM",
   "private": true,
-  "version": "1.0.6",
-  "versionDateTag": "v20260701",
+  "version": "1.0.7",
+  "versionDateTag": "v20261201",
   "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
