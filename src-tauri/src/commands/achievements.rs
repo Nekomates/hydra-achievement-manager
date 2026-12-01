@@ -33,6 +33,7 @@ pub async fn get_game_achievements(
     let mut steam_api_key = String::new();
     let mut saved_steam_id = String::new();
     let mut settings_language: Option<String> = None;
+    let mut hydra_db_path: Option<String> = None;
 
     if settings_path.exists() {
         if let Ok(settings_data) = fs::read_to_string(&settings_path) {
@@ -48,6 +49,14 @@ pub async fn get_game_achievements(
                 }
                 if let Some(lang) = settings.get("language").and_then(|v| v.as_str()) {
                     settings_language = Some(lang.to_string());
+                }
+                if let Some(db_path) = settings
+                    .get("hydraDbPath")
+                    .and_then(|v| v.as_str())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
+                    hydra_db_path = Some(db_path.to_string());
                 }
             }
         }
@@ -181,7 +190,11 @@ pub async fn get_game_achievements(
         }
         serde_json::to_value(schema_achievements).map_err(|e| e.to_string())?
     } else {
-        let result = HydraApi::get_game_achievements(&game_id, Some(hydra_language))
+        let result = HydraApi::get_game_achievements(
+            &game_id,
+            Some(hydra_language),
+            hydra_db_path.as_deref(),
+        )
             .await
             .map_err(|e| e.to_string())?;
 
@@ -278,11 +291,26 @@ pub async fn get_game_achievements(
         }
     }
 
-    let _ = CacheManager::update_game(
+    let mut unlocked_count = 0usize;
+    for ach in achievements_array.iter() {
+        if ach
+            .get("achieved")
+            .and_then(|v| {
+                v.as_bool()
+                    .or_else(|| v.as_i64().map(|n| n > 0))
+            })
+            .unwrap_or(false)
+        {
+            unlocked_count += 1;
+        }
+    }
+
+    let _ = CacheManager::update_game_with_unlocked(
         &app_handle,
         game_id.clone(),
         None,
         Some(achievements_array.len()),
+        Some(unlocked_count),
         Some(rarity_map),
         Some(hidden_list),
     );
@@ -374,29 +402,34 @@ pub async fn unlock_achievements(
     );
 
     if options.selected_path.starts_with("steam://") {
+        super::steam::ensure_steam_runtime_in_path(Some(&app_handle));
+
         if let Ok(steam_lock) = state.steam_monitor.lock() {
             if let Some(steam_monitor) = &*steam_lock {
                 log::info!("Using Steam API for unlock (temporary session)");
 
                 let unlock_result = (|| -> Result<(), String> {
-                    steam_monitor.initialize().map_err(|e| e.to_string())?;
-                    if !steam_monitor.is_enabled() {
-                        return Err("Steam integration not available or Steam not running".into());
-                    }
-
                     let app_id = options
                         .game_id
                         .parse::<u32>()
                         .map_err(|_| "Invalid Steam AppID".to_string())?;
-                    steam_monitor
-                        .switch_app_id(app_id)
-                        .map_err(|e| e.to_string())?;
 
-                    for achievement in &options.achievements {
-                        steam_monitor
-                            .set_achievement(&achievement.name, achievement.completed)
-                            .map_err(|e| e.to_string())?;
+                    steam_monitor
+                        .initialize_for_app(app_id)
+                        .map_err(|e| e.to_string())?;
+                    if !steam_monitor.is_enabled() {
+                        return Err("Steam integration not available or Steam not running".into());
                     }
+
+                    let batch: Vec<(&str, bool)> = options
+                        .achievements
+                        .iter()
+                        .map(|a| (a.name.as_str(), a.completed))
+                        .collect();
+
+                    steam_monitor
+                        .set_achievements_batch(&batch)
+                        .map_err(|e| e.to_string())?;
 
                     Ok(())
                 })();
@@ -510,7 +543,7 @@ pub async fn export_achievements(
         .as_millis() as u64;
 
     {
-        let mut last_time = LAST_EXPORT_TIME.lock().map_err(|e| e.to_string())?;
+        let last_time = LAST_EXPORT_TIME.lock().map_err(|e| e.to_string())?;
         if let Some(last) = *last_time {
             if now - last < EXPORT_COOLDOWN {
                 return Ok(serde_json::json!({
@@ -519,7 +552,6 @@ pub async fn export_achievements(
                 }));
             }
         }
-        *last_time = Some(now);
     }
 
     let export_dir = app_handle
@@ -533,6 +565,7 @@ pub async fn export_achievements(
         None => {
             return Ok(serde_json::json!({
                 "success": false,
+                "cancelled": true,
                 "message": "Export cancelled"
             }));
         }
@@ -548,6 +581,11 @@ pub async fn export_achievements(
         }
     };
 
+    {
+        let mut last_time = LAST_EXPORT_TIME.lock().map_err(|e| e.to_string())?;
+        *last_time = Some(now);
+    }
+
     let mut language = "en-US".to_string();
     let settings = load_settings(app_handle.clone())
         .await
@@ -556,11 +594,13 @@ pub async fn export_achievements(
         language = lang.to_string();
     }
 
+    let export_dir_str = export_dir.to_string_lossy().to_string();
     match AchievementExporter::export_achievements(&game_id, export_dir, &language, &app_handle)
         .await
     {
         Ok(_) => Ok(serde_json::json!({
-            "success": true
+            "success": true,
+            "exportDir": export_dir_str
         })),
         Err(e) => Ok(serde_json::json!({
             "success": false,
