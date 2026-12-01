@@ -44,15 +44,35 @@ jobs:
           fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
-      - name: Create draft release with generated changelog
+      - name: Create draft release with commit changelog
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
           if ! gh release view "$TAG" >/dev/null 2>&1; then
+            PREV_TAG=$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || git tag --sort=-v:refname | grep -v "^${TAG}$" | head -n 1 || true)
+            {
+              echo "## What's Changed"
+              echo ""
+              if [ -n "$PREV_TAG" ]; then
+                COMMITS=$(git log "${PREV_TAG}..${TAG}" --no-merges --pretty=format:'* %s (`%h`)')
+              else
+                COMMITS=$(git log "${TAG}" --no-merges -n 50 --pretty=format:'* %s (`%h`)')
+              fi
+              if [ -n "$COMMITS" ]; then
+                echo "$COMMITS"
+              else
+                echo "* No code changes recorded."
+              fi
+              if [ -n "$PREV_TAG" ]; then
+                echo ""
+                echo "**Full Changelog**: https://github.com/${{ github.repository }}/compare/${PREV_TAG}...${TAG}"
+              fi
+            } > release-notes.md
+
             gh release create "$TAG" \
               --title "$TAG" \
-              --generate-notes \
+              --notes-file release-notes.md \
               --draft
           fi
 
