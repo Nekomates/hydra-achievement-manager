@@ -1,5 +1,5 @@
 use super::hydra_level_db::{read_all_kv_pairs};
-use super::hydra_types::HydraConnectionProfile;
+use super::hydra_types::{HydraAuthTokens, HydraConnectionProfile};
 use serde_json::Value;
 use std::path::PathBuf;
 
@@ -81,6 +81,80 @@ fn find_profile_value(value: &Value) -> Option<&Value> {
             map.values().find_map(find_profile_value)
         }
         Value::Array(items) => items.iter().find_map(find_profile_value),
+        _ => None,
+    }
+}
+
+pub fn get_hydra_auth_tokens(custom_path: Option<&str>) -> Result<Option<HydraAuthTokens>, String> {
+    let db_path = hydra_db_path(custom_path)
+        .ok_or_else(|| "Could not resolve Hydra database path".to_string())?;
+
+    if !db_path.exists() {
+        return Ok(None);
+    }
+
+    let pairs = read_all_kv_pairs(&db_path)?;
+
+    // 1. Prefer exact "auth" key (latest WAL .log entry)
+    if let Some(value) = pairs.get(b"auth".as_slice()) {
+        if let Some(tokens) = parse_auth_tokens_from_slice(value) {
+            return Ok(Some(tokens));
+        }
+    }
+
+    // 2. Check LevelDB internal keys for "auth" (e.g. "auth\x01<seq>")
+    for (key, value) in &pairs {
+        if key.starts_with(b"auth\x01") {
+            if let Some(tokens) = parse_auth_tokens_from_slice(value) {
+                return Ok(Some(tokens));
+            }
+        }
+    }
+
+    // 3. Fallback scan across all entries for an object containing accessToken
+    for (_, value) in &pairs {
+        if let Some(tokens) = parse_auth_tokens_from_slice(value) {
+            return Ok(Some(tokens));
+        }
+    }
+
+    Ok(None)
+}
+
+fn parse_auth_tokens_from_slice(bytes: &[u8]) -> Option<HydraAuthTokens> {
+    let value = serde_json::from_slice::<Value>(bytes).ok()?;
+    find_auth_tokens_value(&value)
+}
+
+fn find_auth_tokens_value(value: &Value) -> Option<HydraAuthTokens> {
+    match value {
+        Value::Object(map) => {
+            if let Some(access_token) = map
+                .get("accessToken")
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                let refresh_token = map
+                    .get("refreshToken")
+                    .and_then(|v| v.as_str())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(String::from);
+                let token_expiration_timestamp = map
+                    .get("tokenExpirationTimestamp")
+                    .and_then(|v| v.as_u64());
+
+                return Some(HydraAuthTokens {
+                    access_token: access_token.to_string(),
+                    refresh_token,
+                    token_expiration_timestamp,
+                });
+            }
+
+            map.values().find_map(find_auth_tokens_value)
+        }
+        Value::Array(items) => items.iter().find_map(find_auth_tokens_value),
         _ => None,
     }
 }

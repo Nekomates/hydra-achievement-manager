@@ -1,13 +1,62 @@
+use super::hydra_launcher::get_hydra_auth_tokens;
 use crate::models::{HydraAchievement, HydraGameAchievements};
 use anyhow::{Context, Result};
+use reqwest::StatusCode;
 
 pub struct HydraApi;
 
 impl HydraApi {
+    async fn send_achievements_request(
+        client: &reqwest::Client,
+        url: &str,
+        access_token: Option<&str>,
+    ) -> Result<reqwest::Response> {
+        let mut request = client
+            .get(url)
+            .header("User-Agent", "Hydra-Achievement-Manager");
+
+        if let Some(token) = access_token.map(str::trim).filter(|t| !t.is_empty()) {
+            request = request.header("Authorization", format!("Bearer {}", token));
+        }
+
+        request.send().await.map_err(|e| {
+            log::error!("Hydra API Request Failed (reqwest): Error={:?}", e);
+            anyhow::anyhow!("Failed to fetch from Hydra API: {}", e)
+        })
+    }
+
+    async fn try_refresh_access_token(
+        client: &reqwest::Client,
+        base_url: &str,
+        refresh_token: &str,
+    ) -> Option<String> {
+        let refresh_url = format!("{}/auth/refresh", base_url);
+        let response = client
+            .post(&refresh_url)
+            .header("User-Agent", "Hydra-Achievement-Manager")
+            .json(&serde_json::json!({ "refreshToken": refresh_token }))
+            .send()
+            .await
+            .ok()?;
+
+        if !response.status().is_success() {
+            return None;
+        }
+
+        let body = response.json::<serde_json::Value>().await.ok()?;
+        body.get("accessToken")
+            .or_else(|| body.get("access_token"))
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(String::from)
+    }
+
     /// Busca achievements de um jogo usando a API Hydra
     pub async fn get_game_achievements(
         game_id: &str,
         language: Option<&str>,
+        custom_db_path: Option<&str>,
     ) -> Result<HydraGameAchievements> {
         let base_url = std::env::var("HYDRA_API_URL")
             .unwrap_or_else(|_| "https://hydra-api-us-east-1.losbroxas.org".to_string());
@@ -30,15 +79,40 @@ impl HydraApi {
             anyhow::anyhow!("Internal HTTP client error: {}", e)
         })?;
 
-        let response = client
-            .get(&final_url)
-            .header("User-Agent", "Hydra-Achievement-Manager")
-            .send()
-            .await
-            .map_err(|e| {
-                log::error!("Hydra API Request Failed (reqwest): Error={:?}", e);
-                anyhow::anyhow!("Failed to fetch from Hydra API: {}", e)
-            })?;
+        let auth_tokens = match get_hydra_auth_tokens(custom_db_path) {
+            Ok(tokens) => tokens,
+            Err(err) => {
+                log::warn!("[Hydra API] Could not read Hydra auth tokens: {}", err);
+                None
+            }
+        };
+
+        if auth_tokens.is_none() {
+            log::warn!("[Hydra API] No Hydra accessToken found in hydra-db");
+        }
+
+        let mut response = Self::send_achievements_request(
+            &client,
+            &final_url,
+            auth_tokens.as_ref().map(|t| t.access_token.as_str()),
+        )
+        .await?;
+
+        if response.status() == StatusCode::UNAUTHORIZED {
+            if let Some(refresh_token) = auth_tokens
+                .as_ref()
+                .and_then(|t| t.refresh_token.as_deref())
+            {
+                log::info!("[Hydra API] Access token rejected (401), attempting token refresh");
+                if let Some(new_token) =
+                    Self::try_refresh_access_token(&client, base_url, refresh_token).await
+                {
+                    response =
+                        Self::send_achievements_request(&client, &final_url, Some(&new_token))
+                            .await?;
+                }
+            }
+        }
 
         let status = response.status();
         if !status.is_success() {

@@ -55,6 +55,5 @@ fn build_client() -> reqwest::Result<reqwest::Client> {
         .redirect(reqwest::redirect::Policy::limited(10))
         // ── Compression ─────────────────────────────────────────────
         .gzip(true)
-        .brotli(true)
         .build()
 }

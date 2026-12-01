@@ -24,9 +24,8 @@ pub struct AppState {
 pub fn run() {
     tauri::Builder::default()
         .plugin(crate::logger::build().build())
-        .plugin(tauri_plugin_shell::init())
+        // External URLs use plugin-opener (shell's deprecated `open` is gone).
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
@@ -146,12 +145,7 @@ pub fn run() {
             }
 
             if let Some(window) = app.get_webview_window("main") {
-                let use_native_titlebar = loaded_settings
-                    .as_ref()
-                    .and_then(|s| s.get("titleBarMode"))
-                    .and_then(|v| v.as_str())
-                    == Some("native");
-                let _ = window.set_decorations(use_native_titlebar);
+                let _ = window.set_decorations(false);
             }
 
             let saved_wine_prefix = loaded_settings
@@ -259,8 +253,8 @@ pub fn run() {
             commands::ui::get_window_decoration_info,
             commands::cache_system::get_cache_size,
             commands::cache_system::clear_cache,
-            commands::cache_system::get_system_info,
             commands::connections::get_hydra_connection_profile,
+            commands::connections::get_hydra_access_token,
             commands::connections::get_hydra_db_path,
             commands::connections::get_hydra_library_games_command,
             commands::retro_achievements::get_retro_achievements_connection_profile,

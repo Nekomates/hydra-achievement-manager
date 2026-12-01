@@ -10,6 +10,8 @@ use tauri::Manager;
 pub struct CachedGame {
     pub name: Option<String>,
     pub achievements_total: Option<usize>,
+    #[serde(default)]
+    pub achievements_current: Option<usize>,
     pub rarity: Option<HashMap<String, f64>>,
     pub hidden: Option<Vec<String>>,
     pub last_updated: u64,
@@ -91,6 +93,7 @@ impl CacheManager {
         let entry = cache.games.entry(game_id).or_insert(CachedGame {
             name: None,
             achievements_total: None,
+            achievements_current: None,
             rarity: None,
             hidden: None,
             last_updated: 0,
@@ -139,6 +142,82 @@ impl CacheManager {
                 cache.games = entries.into_iter().collect();
             }
         }
+
+        Self::save(app_handle, &cache)
+    }
+
+    pub fn load_if_enabled(app_handle: &AppHandle) -> Option<AppCache> {
+        if !Self::is_cache_enabled(app_handle) {
+            return None;
+        }
+        Self::load(app_handle).ok()
+    }
+
+    pub fn update_games_counts_batch(
+        app_handle: &AppHandle,
+        updates: &[(String, Option<usize>, Option<usize>)],
+    ) -> Result<()> {
+        if !Self::is_cache_enabled(app_handle) || updates.is_empty() {
+            return Ok(());
+        }
+
+        let mut cache = Self::load(app_handle)?;
+        use std::time::{SystemTime, UNIX_EPOCH};
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+
+        for (game_id, total, current) in updates {
+            let entry = cache.games.entry(game_id.clone()).or_default();
+            if let Some(t) = total {
+                entry.achievements_total = Some(*t);
+            }
+            if let Some(c) = current {
+                entry.achievements_current = Some(*c);
+            }
+            entry.last_updated = now;
+        }
+
+        Self::save(app_handle, &cache)
+    }
+
+    pub fn update_game_with_unlocked(
+        app_handle: &AppHandle,
+        game_id: String,
+        name: Option<String>,
+        achievements_total: Option<usize>,
+        achievements_current: Option<usize>,
+        rarity: Option<HashMap<String, f64>>,
+        hidden: Option<Vec<String>>,
+    ) -> Result<()> {
+        if !Self::is_cache_enabled(app_handle) {
+            return Ok(());
+        }
+
+        let mut cache = Self::load(app_handle)?;
+        let entry = cache.games.entry(game_id).or_default();
+        if let Some(n) = name {
+            entry.name = Some(n);
+        }
+        if let Some(t) = achievements_total {
+            entry.achievements_total = Some(t);
+        }
+        if let Some(c) = achievements_current {
+            entry.achievements_current = Some(c);
+        }
+        if let Some(r) = rarity {
+            entry.rarity = Some(r);
+        }
+        if let Some(h) = hidden {
+            entry.hidden = Some(h);
+        }
+
+        use std::time::{SystemTime, UNIX_EPOCH};
+        entry.last_updated = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
 
         Self::save(app_handle, &cache)
     }

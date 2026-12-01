@@ -25,6 +25,20 @@ pub async fn get_hydra_connection_profile(app_handle: AppHandle) -> Result<Optio
 }
 
 #[tauri::command]
+pub async fn get_hydra_access_token(app_handle: AppHandle) -> Result<Option<String>, String> {
+    let settings = load_settings_or_default(&app_handle);
+    let custom_path = settings
+        .get("hydraDbPath")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
+
+    Ok(
+        crate::integrations::hydra::get_hydra_auth_tokens(custom_path.as_deref())?
+            .map(|tokens| tokens.access_token),
+    )
+}
+
+#[tauri::command]
 pub async fn get_hydra_db_path(app_handle: AppHandle) -> Result<String, String> {
     let settings = load_settings_or_default(&app_handle);
     let custom_path = settings

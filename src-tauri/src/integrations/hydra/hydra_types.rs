@@ -29,3 +29,11 @@ pub struct HydraPlan {
     #[serde(rename = "type")]
     pub plan_type: Option<String>,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HydraAuthTokens {
+    pub access_token: String,
+    pub refresh_token: Option<String>,
+    pub token_expiration_timestamp: Option<u64>,
+}

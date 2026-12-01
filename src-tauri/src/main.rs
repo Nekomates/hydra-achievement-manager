@@ -2,8 +2,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    dotenv::dotenv().ok();
-
     // Linux: define env vars para compatibilidade com Wayland/WebKit
     #[cfg(target_os = "linux")]
     {
