@@ -51,6 +51,23 @@ pub fn get_owned_games() -> Result<Vec<SteamGame>> {
                                 folder.join("steamapps").join("common").join(installdir)
                             };
 
+                            let rtime_last_played = parse_acf_value(&content, "LastPlayed")
+                                .and_then(|v| v.parse::<u32>().ok())
+                                .filter(|&v| v > 0)
+                                .or_else(|| {
+                                    parse_acf_value(&content, "LastUpdated")
+                                        .and_then(|v| v.parse::<u32>().ok())
+                                        .filter(|&v| v > 0)
+                                })
+                                .or_else(|| {
+                                    std::fs::metadata(&path)
+                                        .and_then(|m| m.modified())
+                                        .ok()
+                                        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                                        .map(|d| d.as_secs() as u32)
+                                        .filter(|&v| v > 0)
+                                });
+
                             games.push(SteamGame {
                                 game_id: appid,
                                 name,
@@ -62,7 +79,7 @@ pub fn get_owned_games() -> Result<Vec<SteamGame>> {
                                 installed: Some(true),
                                 playtime_forever: None,
                                 playtime_2weeks: None,
-                                rtime_last_played: None,
+                                rtime_last_played,
                                 img_icon_url: None,
                             });
                         }

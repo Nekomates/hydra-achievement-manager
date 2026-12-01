@@ -120,9 +120,6 @@ impl SteamWebApi {
             base_url, api_key, app_id, language
         );
 
-        // Fetch global percentages in parallel if possible, but for simplicity here we can fetch sequentially or use tokio::spawn
-        let percentages_result = Self::get_global_achievement_percentages(app_id).await;
-
         log::info!("Fetching Steam achievements via reqwest for app {}", app_id);
 
         let client = crate::utils::http::get_client().map_err(|e| {
@@ -130,7 +127,12 @@ impl SteamWebApi {
             anyhow::anyhow!("Internal HTTP client error: {}", e)
         })?;
 
-        let response = client.get(&url).send().await.map_err(|e| {
+        let (schema_response_res, percentages_result) = tokio::join!(
+            client.get(&url).send(),
+            Self::get_global_achievement_percentages(app_id)
+        );
+
+        let response = schema_response_res.map_err(|e| {
             log::error!("Steam API Request Failed (reqwest): Error={:?}", e);
             anyhow::anyhow!("Network error: {}", e)
         })?;
@@ -260,6 +262,7 @@ impl SteamWebApi {
         if let Ok(hydra_result) = HydraApi::get_game_achievements(
             &app_id.to_string(),
             Some(&Self::map_language(language)),
+            None,
         )
         .await
         {

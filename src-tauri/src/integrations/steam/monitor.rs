@@ -34,6 +34,14 @@ impl SteamMonitor {
         steamworks.initialize()
     }
 
+    pub fn initialize_for_app(&self, app_id: u32) -> Result<()> {
+        let mut steamworks = self
+            .steamworks
+            .lock()
+            .map_err(|error| anyhow::anyhow!("Lock error: {}", error))?;
+        steamworks.initialize_for_app(Some(app_id))
+    }
+
     pub fn switch_app_id(&self, app_id: u32) -> Result<()> {
         let mut steamworks = self
             .steamworks
@@ -131,6 +139,14 @@ impl SteamMonitor {
             .lock()
             .map_err(|error| anyhow::anyhow!("Lock error: {}", error))?;
         steamworks.set_achievement(achievement_name, unlocked)
+    }
+
+    pub fn set_achievements_batch(&self, items: &[(&str, bool)]) -> Result<usize> {
+        let steamworks = self
+            .steamworks
+            .lock()
+            .map_err(|error| anyhow::anyhow!("Lock error: {}", error))?;
+        steamworks.set_achievements_batch(items)
     }
 
     pub fn get_game_achievements(&self, app_id: u32) -> Result<Vec<SteamAchievementData>> {

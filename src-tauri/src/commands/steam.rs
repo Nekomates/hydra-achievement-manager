@@ -10,17 +10,103 @@ use std::path::PathBuf;
 use tauri::AppHandle;
 use tauri_plugin_dialog::DialogExt;
 
-#[cfg(target_os = "windows")]
-fn find_windows_steam_dll(app_handle: Option<&AppHandle>) -> Option<PathBuf> {
-    let exe_dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
-    let primary = exe_dir.join("steam_api64.dll");
-    if primary.exists() {
-        return Some(primary);
+fn find_in_steamworks_build_dir(exe_dir: &std::path::Path, file_name: &str) -> Option<PathBuf> {
+    let build_dir = exe_dir.join("build");
+    let entries = std::fs::read_dir(&build_dir).ok()?;
+
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        if !path.is_dir() || !name.starts_with("steamworks-sys") {
+            continue;
+        }
+
+        // Layout 1: target/<profile>/build/steamworks-sys-<hash>/out/<file>
+        let direct = path.join("out").join(file_name);
+        if direct.exists() {
+            return Some(direct);
+        }
+
+        // Layout 2: target/<profile>/build/steamworks-sys/<hash>/out/<file>
+        if let Ok(sub_entries) = std::fs::read_dir(&path) {
+            for sub in sub_entries.flatten() {
+                let nested = sub.path().join("out").join(file_name);
+                if nested.exists() {
+                    return Some(nested);
+                }
+            }
+        }
     }
 
-    let legacy = exe_dir.join("steam_api64_windows_x64.dll");
-    if legacy.exists() {
-        return Some(legacy);
+    None
+}
+
+fn find_file_in_dir_bounded(dir: &std::path::Path, file_name: &str, max_depth: usize) -> Option<PathBuf> {
+    let direct = dir.join(file_name);
+    if direct.exists() {
+        return Some(direct);
+    }
+    if max_depth == 0 {
+        return None;
+    }
+
+    let entries = std::fs::read_dir(dir).ok()?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            if let Some(found) = find_file_in_dir_bounded(&path, file_name, max_depth - 1) {
+                return Some(found);
+            }
+        }
+    }
+    None
+}
+
+fn find_in_steam_libraries(file_name: &str) -> Option<PathBuf> {
+    let folders = crate::integrations::steam::steam_library::get_library_folders().ok()?;
+    for folder in folders {
+        for sub in ["ubuntu12_64", "linux64"] {
+            let candidate = folder.join(sub).join(file_name);
+            if candidate.exists() {
+                return Some(candidate);
+            }
+        }
+
+        let common = folder.join("steamapps").join("common");
+        if common.exists() {
+            if let Ok(games) = std::fs::read_dir(&common) {
+                for game_entry in games.flatten() {
+                    let game_dir = game_entry.path();
+                    if game_dir.is_dir() {
+                        if let Some(found) = find_file_in_dir_bounded(&game_dir, file_name, 2) {
+                            return Some(found);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "windows")]
+fn find_windows_steam_dll(app_handle: Option<&AppHandle>) -> Option<PathBuf> {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(exe_dir) = exe.parent() {
+            let primary = exe_dir.join("steam_api64.dll");
+            if primary.exists() {
+                return Some(primary);
+            }
+
+            let legacy = exe_dir.join("steam_api64_windows_x64.dll");
+            if legacy.exists() {
+                return Some(legacy);
+            }
+
+            if let Some(found) = find_in_steamworks_build_dir(exe_dir, "steam_api64.dll") {
+                return Some(found);
+            }
+        }
     }
 
     if let Some(app_handle) = app_handle {
@@ -32,16 +118,37 @@ fn find_windows_steam_dll(app_handle: Option<&AppHandle>) -> Option<PathBuf> {
         }
     }
 
-    None
+    if let Ok(path_var) = std::env::var("PATH") {
+        for dir in path_var.split(';') {
+            if dir.is_empty() {
+                continue;
+            }
+            let candidate = PathBuf::from(dir).join("steam_api64.dll");
+            if candidate.exists() {
+                return Some(candidate);
+            }
+        }
+    }
+
+    find_in_steam_libraries("steam_api64.dll")
 }
 
 #[cfg(target_os = "linux")]
-fn find_linux_steam_runtime_library() -> Option<PathBuf> {
+fn find_linux_steam_runtime_library(app_handle: Option<&AppHandle>) -> Option<PathBuf> {
     let mut candidates: Vec<PathBuf> = Vec::new();
 
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
             candidates.push(dir.join("libsteam_api.so"));
+            if let Some(found) = find_in_steamworks_build_dir(dir, "libsteam_api.so") {
+                candidates.push(found);
+            }
+        }
+    }
+
+    if let Some(app_handle) = app_handle {
+        if let Ok(resource_dir) = tauri::Manager::path(app_handle).resource_dir() {
+            candidates.push(resource_dir.join("libsteam_api.so"));
         }
     }
 
@@ -60,7 +167,11 @@ fn find_linux_steam_runtime_library() -> Option<PathBuf> {
     candidates.push(PathBuf::from("/lib/x86_64-linux-gnu/libsteam_api.so"));
     candidates.push(PathBuf::from("/usr/local/lib/libsteam_api.so"));
 
-    candidates.into_iter().find(|p| p.exists())
+    if let Some(found) = candidates.into_iter().find(|p| p.exists()) {
+        return Some(found);
+    }
+
+    find_in_steam_libraries("libsteam_api.so")
 }
 
 fn find_steam_runtime_library(app_handle: Option<&AppHandle>) -> Option<PathBuf> {
@@ -71,12 +182,22 @@ fn find_steam_runtime_library(app_handle: Option<&AppHandle>) -> Option<PathBuf>
 
     #[cfg(target_os = "linux")]
     {
-        let _ = app_handle;
-        return find_linux_steam_runtime_library();
+        return find_linux_steam_runtime_library(app_handle);
     }
 
     #[allow(unreachable_code)]
     None
+}
+
+pub fn ensure_steam_runtime_in_path(app_handle: Option<&AppHandle>) {
+    #[cfg(target_os = "windows")]
+    if let Some(path) = find_windows_steam_dll(app_handle) {
+        if let Some(parent) = path.parent() {
+            add_dir_to_windows_path(parent);
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    let _ = app_handle;
 }
 
 #[cfg(target_os = "windows")]
@@ -274,9 +395,14 @@ async fn enrich_steam_achievement_metadata(
         }
     }
 
+    let hydra_db_path = settings
+        .get("hydraDbPath")
+        .and_then(|v| v.as_str());
+
     match HydraApi::get_game_achievements(
         &app_id.to_string(),
         Some(map_ui_language_to_hydra_lang(language)),
+        hydra_db_path,
     )
     .await
     {
@@ -500,6 +626,8 @@ pub async fn get_steam_user_info(
     state: tauri::State<'_, crate::AppState>,
     app_handle: AppHandle,
 ) -> Result<serde_json::Value, String> {
+    ensure_steam_runtime_in_path(Some(&app_handle));
+
     let (user_id, user_name) = {
         let steam_lock = state.steam_monitor.lock().map_err(|e| e.to_string())?;
         if let Some(steam_monitor) = &*steam_lock {
@@ -571,6 +699,7 @@ pub async fn get_steam_games(
         .unwrap_or_default();
 
     let active_steam_id = if use_steam_api {
+        ensure_steam_runtime_in_path(Some(&app_handle));
         let steam_lock = state.steam_monitor.lock().map_err(|e| e.to_string())?;
         if let Some(steam_monitor) = &*steam_lock {
             let mut initialized_here = false;
@@ -599,7 +728,7 @@ pub async fn get_steam_games(
 
     let mut steam_id = active_steam_id.unwrap_or_else(|| saved_steam_id.clone());
 
-    if use_steam_api && steam_id.is_empty() {
+    if steam_id.is_empty() {
         if let Ok(Some(profile)) = crate::integrations::steam::get_steam_profile() {
             steam_id =
                 SteamWebApi::normalize_steam_id(&profile.steam_id64).unwrap_or(profile.steam_id64);
@@ -614,13 +743,75 @@ pub async fn get_steam_games(
         .await;
     }
 
-    for game in &mut games {
-        if let Some(cached) = CacheManager::get_game(&app_handle, &game.game_id) {
-            if let Some(total) = cached.achievements_total {
-                game.achievements_total = total as u32;
+    if !steam_api_key.is_empty() && !steam_id.is_empty() {
+        if let Ok(api_games) = SteamWebApi::get_all_owned_games(&steam_api_key, &steam_id).await {
+            let api_map: HashMap<String, SteamGame> = api_games
+                .iter()
+                .map(|g| (g.game_id.clone(), g.clone()))
+                .collect();
+
+            let mut existing_ids: std::collections::HashSet<String> =
+                games.iter().map(|g| g.game_id.clone()).collect();
+
+            for game in &mut games {
+                if let Some(api_game) = api_map.get(&game.game_id) {
+                    if let Some(last_played) = api_game.rtime_last_played.filter(|&v| v > 0) {
+                        game.rtime_last_played = Some(last_played);
+                    }
+                    if api_game.playtime_forever.is_some() {
+                        game.playtime_forever = api_game.playtime_forever;
+                    }
+                    if api_game.playtime_2weeks.is_some() {
+                        game.playtime_2weeks = api_game.playtime_2weeks;
+                    }
+                    if api_game.img_icon_url.is_some() {
+                        game.img_icon_url = api_game.img_icon_url.clone();
+                    }
+                    if game.name.is_empty() && !api_game.name.is_empty() {
+                        game.name = api_game.name.clone();
+                    }
+                }
             }
-            if let Some(name) = cached.name {
-                game.name = name;
+
+            let mut recent_uninstalled: Vec<SteamGame> = api_games
+                .into_iter()
+                .filter(|g| !existing_ids.contains(&g.game_id) && g.rtime_last_played.unwrap_or(0) > 0)
+                .collect();
+            recent_uninstalled.sort_by(|a, b| {
+                b.rtime_last_played
+                    .unwrap_or(0)
+                    .cmp(&a.rtime_last_played.unwrap_or(0))
+            });
+            for mut recent in recent_uninstalled.into_iter().take(20) {
+                recent.installed = Some(false);
+                existing_ids.insert(recent.game_id.clone());
+                games.push(recent);
+            }
+        }
+    }
+
+    games.sort_by(|a, b| {
+        b.rtime_last_played
+            .unwrap_or(0)
+            .cmp(&a.rtime_last_played.unwrap_or(0))
+    });
+
+    let app_cache = CacheManager::load_if_enabled(&app_handle);
+
+    for game in &mut games {
+        if let Some(ref cache) = app_cache {
+            if let Some(cached) = cache.games.get(&game.game_id) {
+                if let Some(total) = cached.achievements_total {
+                    game.achievements_total = total as u32;
+                }
+                if let Some(current) = cached.achievements_current {
+                    game.achievements_current = current as u32;
+                }
+                if let Some(name) = &cached.name {
+                    if !name.is_empty() {
+                        game.name = name.clone();
+                    }
+                }
             }
         }
 
@@ -689,6 +880,46 @@ pub async fn get_steam_games(
         }
     }
 
+    if !use_steam_api || steam_api_key.is_empty() {
+        let needs_steamworks: Vec<(usize, u32)> = games
+            .iter()
+            .enumerate()
+            .filter(|(_, g)| g.achievements_total == 0 || g.achievements_current == 0)
+            .filter_map(|(idx, g)| g.game_id.parse::<u32>().ok().map(|id| (idx, id)))
+            .take(12)
+            .collect();
+
+        if !needs_steamworks.is_empty() {
+            ensure_steam_runtime_in_path(Some(&app_handle));
+            let mut cache_updates: Vec<(String, Option<usize>, Option<usize>)> = Vec::new();
+            if let Ok(steam_lock) = state.steam_monitor.lock() {
+                if let Some(steam_monitor) = &*steam_lock {
+                    for &(idx, app_id) in &needs_steamworks {
+                        if steam_monitor.initialize_for_app(app_id).is_ok() && steam_monitor.is_enabled() {
+                            if let Ok(achs) = steam_monitor.get_game_achievements(app_id) {
+                                if !achs.is_empty() {
+                                    let total = achs.len();
+                                    let current = achs.iter().filter(|a| a.achieved).count();
+                                    games[idx].achievements_total = total as u32;
+                                    games[idx].achievements_current = current as u32;
+                                    cache_updates.push((
+                                        games[idx].game_id.clone(),
+                                        Some(total),
+                                        Some(current),
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                    let _ = steam_monitor.shutdown();
+                }
+            }
+            if !cache_updates.is_empty() {
+                let _ = CacheManager::update_games_counts_batch(&app_handle, &cache_updates);
+            }
+        }
+    }
+
     Ok(games)
 }
 
@@ -699,18 +930,19 @@ pub async fn get_steam_game_achievements(
     state: tauri::State<'_, crate::AppState>,
     app_handle: AppHandle,
 ) -> Result<Vec<SteamAchievementData>, String> {
+    ensure_steam_runtime_in_path(Some(&app_handle));
+
     let result = {
         let steam_lock = state.steam_monitor.lock().map_err(|e| e.to_string())?;
         if let Some(steam_monitor) = &*steam_lock {
             let result = (|| -> Result<Vec<SteamAchievementData>, String> {
-                steam_monitor.initialize().map_err(|e| e.to_string())?;
+                steam_monitor
+                    .initialize_for_app(app_id)
+                    .map_err(|e| e.to_string())?;
                 if !steam_monitor.is_enabled() {
                     return Err("Steam integration not available or Steam not running".to_string());
                 }
 
-                steam_monitor
-                    .switch_app_id(app_id)
-                    .map_err(|e| e.to_string())?;
                 steam_monitor
                     .get_game_achievements(app_id)
                     .map_err(|e| e.to_string())
@@ -724,7 +956,17 @@ pub async fn get_steam_game_achievements(
     };
 
     let mut achievements = result?;
-    enrich_steam_achievement_metadata(app_id, &mut achievements, app_handle).await;
+    enrich_steam_achievement_metadata(app_id, &mut achievements, app_handle.clone()).await;
+
+    if !achievements.is_empty() {
+        let total = achievements.len();
+        let current = achievements.iter().filter(|a| a.achieved).count();
+        let _ = CacheManager::update_games_counts_batch(
+            &app_handle,
+            &[(app_id.to_string(), Some(total), Some(current))],
+        );
+    }
+
     Ok(achievements)
 }
 
@@ -940,22 +1182,90 @@ pub async fn get_all_steam_library_games(
         .get("steamApiKey")
         .and_then(|v| v.as_str())
         .unwrap_or("")
+        .trim()
         .to_string();
-    let steam_id = settings
+    let mut steam_id = settings
         .get("steamId")
         .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string();
+        .and_then(SteamWebApi::normalize_steam_id)
+        .unwrap_or_default();
+
+    if steam_id.is_empty() {
+        if let Ok(Some(profile)) = crate::integrations::steam::get_steam_profile() {
+            steam_id = SteamWebApi::normalize_steam_id(&profile.steam_id64)
+                .unwrap_or(profile.steam_id64);
+        }
+    }
+
+    let app_cache = CacheManager::load_if_enabled(&app_handle);
 
     if steam_api_key.is_empty() || steam_id.is_empty() {
         log::warn!("Steam API key or Steam ID not configured, falling back to local .acf files only");
-        let monitor_lock = state.steam_monitor.lock().map_err(|e| e.to_string())?;
-        if let Some(ref steam_monitor) = *monitor_lock {
-            return steam_monitor
-                .get_steam_games()
-                .map_err(|e| e.to_string());
+        let mut local_games = {
+            let monitor_lock = state.steam_monitor.lock().map_err(|e| e.to_string())?;
+            if let Some(ref steam_monitor) = *monitor_lock {
+                steam_monitor.get_steam_games().map_err(|e| e.to_string())?
+            } else {
+                return Err("Steam monitor not initialized".to_string());
+            }
+        };
+
+        if let Some(ref cache) = app_cache {
+            for game in &mut local_games {
+                if let Some(cached) = cache.games.get(&game.game_id) {
+                    if game.achievements_total == 0 {
+                        game.achievements_total = cached.achievements_total.unwrap_or(0) as u32;
+                    }
+                    if game.achievements_current == 0 {
+                        game.achievements_current = cached.achievements_current.unwrap_or(0) as u32;
+                    }
+                    if game.name.is_empty() {
+                        game.name = cached.name.clone().unwrap_or_else(|| game.game_id.clone());
+                    }
+                }
+            }
         }
-        return Err("Steam monitor not initialized".to_string());
+
+        // Enrich local Steam games via Steamworks when no Steam Web API key is configured
+        let needs_steamworks: Vec<(usize, u32)> = local_games
+            .iter()
+            .enumerate()
+            .filter(|(_, g)| g.achievements_total == 0 || g.achievements_current == 0)
+            .filter_map(|(idx, g)| g.game_id.parse::<u32>().ok().map(|id| (idx, id)))
+            .take(12)
+            .collect();
+
+        if !needs_steamworks.is_empty() {
+            ensure_steam_runtime_in_path(Some(&app_handle));
+            let mut cache_updates: Vec<(String, Option<usize>, Option<usize>)> = Vec::new();
+            if let Ok(monitor_lock) = state.steam_monitor.lock() {
+                if let Some(ref steam_monitor) = *monitor_lock {
+                    for &(idx, app_id) in &needs_steamworks {
+                        if steam_monitor.initialize_for_app(app_id).is_ok() && steam_monitor.is_enabled() {
+                            if let Ok(achs) = steam_monitor.get_game_achievements(app_id) {
+                                if !achs.is_empty() {
+                                    let total = achs.len();
+                                    let current = achs.iter().filter(|a| a.achieved).count();
+                                    local_games[idx].achievements_total = total as u32;
+                                    local_games[idx].achievements_current = current as u32;
+                                    cache_updates.push((
+                                        local_games[idx].game_id.clone(),
+                                        Some(total),
+                                        Some(current),
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                    let _ = steam_monitor.shutdown();
+                }
+            }
+            if !cache_updates.is_empty() {
+                let _ = CacheManager::update_games_counts_batch(&app_handle, &cache_updates);
+            }
+        }
+
+        return Ok(local_games);
     }
 
     // 1. Fetch games from Steam Web API (complete list with playtime metadata)
@@ -993,12 +1303,10 @@ pub async fn get_all_steam_library_games(
 
     for mut game in api_games {
         if let Some(local) = local_map.get(&game.game_id) {
-            // Game exists locally -> mark as installed, use local paths
             game.installed = Some(true);
             game.library_path = local.library_path.clone();
             game.install_path = local.install_path.clone();
         } else {
-            // Game only in API -> not installed locally
             game.installed = Some(false);
         }
         seen_ids.insert(game.game_id.clone());
@@ -1012,26 +1320,81 @@ pub async fn get_all_steam_library_games(
         }
     }
 
-    // 6. Enrich with cache data (fast, no API calls)
-    let mut enriched = Vec::new();
-    for mut game in merged {
-        if let Some(cached) = CacheManager::get_game(&app_handle, &game.game_id) {
-            if game.achievements_total == 0 {
-                game.achievements_total = cached.achievements_total.unwrap_or(0) as u32;
-            }
-            if game.name.is_empty() {
-                game.name = cached.name.unwrap_or(game.game_id.clone());
+    // 6. Enrich with cache data in one O(1) pass
+    if let Some(ref cache) = app_cache {
+        for game in &mut merged {
+            if let Some(cached) = cache.games.get(&game.game_id) {
+                if game.achievements_total == 0 {
+                    game.achievements_total = cached.achievements_total.unwrap_or(0) as u32;
+                }
+                if game.achievements_current == 0 {
+                    game.achievements_current = cached.achievements_current.unwrap_or(0) as u32;
+                }
+                if game.name.is_empty() {
+                    game.name = cached.name.clone().unwrap_or_else(|| game.game_id.clone());
+                }
             }
         }
-        enriched.push(game);
+    }
+
+    // 7. Fetch live achievement counts for installed games missing cached counts
+    let target_indices: Vec<(usize, u32)> = merged
+        .iter()
+        .enumerate()
+        .filter(|(_, g)| {
+            g.installed == Some(true)
+                && (g.achievements_total == 0
+                    || app_cache
+                        .as_ref()
+                        .and_then(|c| c.games.get(&g.game_id))
+                        .and_then(|c| c.achievements_current)
+                        .is_none())
+        })
+        .filter_map(|(idx, g)| g.game_id.parse::<u32>().ok().map(|app_id| (idx, app_id)))
+        .take(32)
+        .collect();
+
+    if !target_indices.is_empty() {
+        let mut cache_updates: Vec<(String, Option<usize>, Option<usize>)> = Vec::new();
+        for chunk in target_indices.chunks(8) {
+            let mut handles = Vec::with_capacity(chunk.len());
+            for &(idx, app_id) in chunk {
+                let key = steam_api_key.clone();
+                let sid = steam_id.clone();
+                handles.push(tokio::spawn(async move {
+                    let res = SteamWebApi::get_player_achievements(app_id, &key, &sid).await;
+                    (idx, app_id, res)
+                }));
+            }
+
+            for handle in handles {
+                if let Ok((idx, _app_id, Ok(achs))) = handle.await {
+                    if !achs.is_empty() {
+                        let total = achs.len();
+                        let current = achs.iter().filter(|a| a.achieved > 0).count();
+                        merged[idx].achievements_total = total as u32;
+                        merged[idx].achievements_current = current as u32;
+                        cache_updates.push((
+                            merged[idx].game_id.clone(),
+                            Some(total),
+                            Some(current),
+                        ));
+                    }
+                }
+            }
+        }
+
+        if !cache_updates.is_empty() {
+            let _ = CacheManager::update_games_counts_batch(&app_handle, &cache_updates);
+        }
     }
 
     log::info!(
-        "Returning {} merged Steam library games ({} from API, {} local-only)",
-        enriched.len(),
-        enriched.iter().filter(|g| g.installed != Some(false)).count(),
-        enriched.iter().filter(|g| g.installed == Some(false)).count()
+        "Returning {} merged Steam library games ({} installed, {} not installed)",
+        merged.len(),
+        merged.iter().filter(|g| g.installed == Some(true)).count(),
+        merged.iter().filter(|g| g.installed == Some(false)).count()
     );
 
-    Ok(enriched)
+    Ok(merged)
 }

@@ -2,13 +2,18 @@ use super::steam_types::SteamAchievementData;
 use anyhow::Context;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
 use std::thread;
 use std::time::Duration;
-use steamworks::Client;
+use steamworks::{Client, UserStatsReceived};
 
 pub struct SteamworksClient {
     client: Option<Client>,
     enabled: bool,
+    stats_loaded: bool,
     last_init_error: Option<String>,
     current_app_id: Option<u32>,
 }
@@ -18,34 +23,59 @@ impl SteamworksClient {
         Self {
             client: None,
             enabled: false,
+            stats_loaded: false,
             last_init_error: None,
             current_app_id: None,
         }
     }
 
     pub fn initialize(&mut self) -> anyhow::Result<()> {
-        if self.enabled {
+        self.initialize_for_app(None)
+    }
+
+    pub fn initialize_for_app(&mut self, target_app_id: Option<u32>) -> anyhow::Result<()> {
+        if let Some(id) = target_app_id {
+            if self.enabled && self.current_app_id == Some(id) {
+                return Ok(());
+            }
+            let id_str = id.to_string();
+            let _ = std::env::set_var("SteamAppId", &id_str);
+            let _ = std::env::set_var("SteamGameId", &id_str);
+            Self::ensure_steam_appid_file(&id_str);
+            self.client = None;
+            self.enabled = false;
+            self.stats_loaded = false;
+            self.current_app_id = None;
+        } else if self.enabled {
             return Ok(());
         }
 
-        let app_id = Self::resolve_appid_for_init();
+        let app_id = target_app_id
+            .map(|id| id.to_string())
+            .unwrap_or_else(Self::resolve_appid_for_init);
         let _ = std::env::set_var("SteamAppId", &app_id);
         let _ = std::env::set_var("SteamGameId", &app_id);
         Self::ensure_steam_appid_file(&app_id);
 
         match catch_unwind(AssertUnwindSafe(Client::init)) {
             Ok(Ok(client)) => {
+                self.current_app_id = app_id.parse().ok();
+                self.stats_loaded = Self::request_and_wait_user_stats(&client);
                 self.client = Some(client);
                 self.enabled = true;
                 self.last_init_error = None;
-                self.current_app_id = app_id.parse().ok();
-                log::info!("Steam client initialized successfully");
+                log::info!(
+                    "Steam client initialized successfully (AppID {}, stats_loaded={})",
+                    app_id,
+                    self.stats_loaded
+                );
                 Ok(())
             }
             Ok(Err(error)) => {
                 let message = format!("{:?}", error);
                 log::warn!("Steam integration NOT available: {}", message);
                 self.enabled = false;
+                self.stats_loaded = false;
                 self.last_init_error = Some(message);
                 Ok(())
             }
@@ -53,6 +83,7 @@ impl SteamworksClient {
                 let message = "Steamworks initialization panicked".to_string();
                 log::warn!("{}", message);
                 self.enabled = false;
+                self.stats_loaded = false;
                 self.last_init_error = Some(message);
                 Ok(())
             }
@@ -65,14 +96,7 @@ impl SteamworksClient {
         }
 
         log::info!("Switching Steam AppID to {}", app_id);
-        let _ = std::env::set_var("SteamAppId", app_id.to_string());
-        let _ = std::env::set_var("SteamGameId", app_id.to_string());
-        Self::ensure_steam_appid_file(&app_id.to_string());
-
-        self.client = None;
-        self.enabled = false;
-        self.current_app_id = None;
-        self.initialize()
+        self.initialize_for_app(Some(app_id))
     }
 
     pub fn is_enabled(&self) -> bool {
@@ -86,6 +110,7 @@ impl SteamworksClient {
     pub fn shutdown(&mut self) {
         self.client = None;
         self.enabled = false;
+        self.stats_loaded = false;
         self.last_init_error = None;
         self.current_app_id = None;
 
@@ -116,8 +141,17 @@ impl SteamworksClient {
     }
 
     pub fn set_achievement(&self, achievement_name: &str, unlocked: bool) -> anyhow::Result<()> {
+        self.set_achievements_batch(&[(achievement_name, unlocked)])?;
+        Ok(())
+    }
+
+    pub fn set_achievements_batch(&self, items: &[(&str, bool)]) -> anyhow::Result<usize> {
         if !self.enabled {
             return Err(anyhow::anyhow!("Steam integration not enabled"));
+        }
+
+        if items.is_empty() {
+            return Ok(0);
         }
 
         let client = self
@@ -125,39 +159,45 @@ impl SteamworksClient {
             .as_ref()
             .context("Steam client not initialized")?;
 
-        let changed = catch_unwind(AssertUnwindSafe(|| -> anyhow::Result<bool> {
+        let changed_count = catch_unwind(AssertUnwindSafe(|| -> anyhow::Result<usize> {
             let user_stats = client.user_stats();
-            let achievement = user_stats.achievement(achievement_name);
-            let current_state = achievement
-                .get()
-                .map_err(|_| anyhow::anyhow!("Failed to read achievement state"))?;
+            let mut changed = 0usize;
 
-            if current_state == unlocked {
-                return Ok(false);
+            for &(achievement_name, unlocked) in items {
+                let achievement = user_stats.achievement(achievement_name);
+                let current_state = achievement.get().unwrap_or(false);
+
+                if current_state == unlocked {
+                    continue;
+                }
+
+                if unlocked {
+                    achievement
+                        .set()
+                        .map_err(|_| anyhow::anyhow!("Failed to set achievement '{}'", achievement_name))?;
+                } else {
+                    achievement
+                        .clear()
+                        .map_err(|_| anyhow::anyhow!("Failed to clear achievement '{}'", achievement_name))?;
+                }
+                changed += 1;
             }
 
-            if unlocked {
-                achievement
-                    .set()
-                    .map_err(|_| anyhow::anyhow!("Failed to set achievement"))?;
-            } else {
-                achievement
-                    .clear()
-                    .map_err(|_| anyhow::anyhow!("Failed to clear achievement"))?;
+            if changed > 0 {
+                user_stats
+                    .store_stats()
+                    .map_err(|_| anyhow::anyhow!("Failed to store stats"))?;
             }
 
-            user_stats
-                .store_stats()
-                .map_err(|_| anyhow::anyhow!("Failed to store stats"))?;
-            Ok(true)
+            Ok(changed)
         }))
-        .map_err(|_| anyhow::anyhow!("Steamworks panicked while updating achievement"))??;
+        .map_err(|_| anyhow::anyhow!("Steamworks panicked while updating achievements"))??;
 
-        if changed {
+        if changed_count > 0 {
             Self::pump_callbacks(client, 5);
         }
 
-        Ok(())
+        Ok(changed_count)
     }
 
     pub fn get_game_achievements(&self) -> anyhow::Result<Vec<SteamAchievementData>> {
@@ -172,9 +212,11 @@ impl SteamworksClient {
 
         catch_unwind(AssertUnwindSafe(|| -> anyhow::Result<Vec<SteamAchievementData>> {
             let user_stats = client.user_stats();
-            let steam_id = client.user().steam_id().raw();
-            user_stats.request_user_stats(steam_id);
-            Self::pump_callbacks(client, 10);
+            if !self.stats_loaded {
+                let steam_id = client.user().steam_id().raw();
+                user_stats.request_user_stats(steam_id);
+                Self::pump_callbacks(client, 10);
+            }
 
             if user_stats.get_num_achievements().is_err() {
                 return Ok(Vec::new());
@@ -187,7 +229,9 @@ impl SteamworksClient {
             let mut achievements = Vec::with_capacity(achievement_names.len());
             for name in achievement_names {
                 let helper = user_stats.achievement(&name);
-                let achieved = helper.get().unwrap_or(false);
+                let (achieved, unlock_time) = helper
+                    .get_achievement_and_unlock_time()
+                    .unwrap_or_else(|_| (helper.get().unwrap_or(false), 0));
                 let display_name = helper
                     .get_achievement_display_attribute("name")
                     .unwrap_or("")
@@ -208,7 +252,7 @@ impl SteamworksClient {
                     display_name,
                     description,
                     achieved,
-                    unlock_time: 0,
+                    unlock_time,
                     icon: String::new(),
                     icon_gray: String::new(),
                 });
@@ -249,6 +293,35 @@ impl SteamworksClient {
                 log::warn!("Steam callbacks panicked");
             }
         }
+    }
+
+    fn request_and_wait_user_stats(client: &Client) -> bool {
+        let received = Arc::new(AtomicBool::new(false));
+        let flag = Arc::clone(&received);
+        let _cb = client.register_callback(move |data: UserStatsReceived| {
+            log::debug!(
+                "Steam UserStatsReceived callback: game_id={:?}, result={:?}",
+                data.game_id,
+                data.result
+            );
+            flag.store(true, Ordering::Release);
+        });
+
+        let steam_id = client.user().steam_id().raw();
+        client.user_stats().request_user_stats(steam_id);
+
+        for _ in 0..60 {
+            if catch_unwind(AssertUnwindSafe(|| client.run_callbacks())).is_err() {
+                log::warn!("Steam callbacks panicked while waiting for UserStatsReceived");
+                return false;
+            }
+            if received.load(Ordering::Acquire) {
+                return true;
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
+
+        false
     }
 
     fn pump_callbacks(client: &Client, cycles: usize) {
