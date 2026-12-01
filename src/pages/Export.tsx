@@ -3,10 +3,11 @@ import { openPath } from '@tauri-apps/plugin-opener';
 import { SteamSearchResult } from '../types';
 import { useI18n } from '../contexts/I18nContext';
 import { exportAchievements, onExportProgress } from '../tauri-api';
-import { CheckIcon, FolderIcon, TrophyIcon } from '../components/Icons';
+import { FolderIcon, TrophyIcon } from '../components/Icons';
 import { Button } from '@/components/ui/button';
 import { getSteamHeaderUrl } from '@/lib/steam-assets';
-import { AlertCircle, Loader2 } from 'lucide-react';
+import DitherBackground from '../components/DitherBackground';
+import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 
 interface ExportProgressPayload {
   current: number;
@@ -94,8 +95,9 @@ const ExportPage: React.FC<{
   const headerUrl = game.imageUrl || getSteamHeaderUrl(game.id);
 
   return (
-    <div className="flex h-full w-full items-center justify-center p-6">
-      <div className="w-full max-w-lg rounded-(--radius-card) bg-card p-6 space-y-6">
+    <div className="relative flex h-full w-full items-center justify-center overflow-hidden p-6">
+      <DitherBackground intensity={0.85} />
+      <div className="relative z-10 w-full max-w-lg rounded-(--radius-card) bg-card/85 backdrop-blur-md shadow-card border-[0.5px] border-border-1 p-6 space-y-6">
         {/* Game Header */}
         <div className="flex items-center gap-3.5">
           {!headerFailed && headerUrl ? (
@@ -141,17 +143,15 @@ const ExportPage: React.FC<{
             </div>
           </div>
         ) : isComplete ? (
-          <div className="space-y-5">
-            <div className="flex items-center gap-3 rounded-lg bg-primary/[0.08] p-3.5">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <CheckIcon className="size-4" />
-              </div>
+          <div className="space-y-4">
+            <div className="flex items-center gap-2.5 rounded-md bg-secondary/50 px-3 py-2">
+              <CheckCircle2 className="size-4 shrink-0 text-emerald-500" />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-foreground">
+                <p className="text-xs font-medium text-foreground">
                   {t('exportPage.complete')}
                 </p>
                 {exportDir && (
-                  <p className="mt-0.5 truncate text-xs text-muted-foreground-2" title={exportDir}>
+                  <p className="truncate text-[11px] text-muted-foreground-2" title={exportDir}>
                     {exportDir}
                   </p>
                 )}
