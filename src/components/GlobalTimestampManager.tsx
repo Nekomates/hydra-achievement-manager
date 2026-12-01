@@ -52,18 +52,19 @@ const GlobalTimestampManager: React.FC<GlobalTimestampManagerProps> = ({ mode, s
 
   return (
     <div className="relative">
-      <div className="flex items-center rounded-md border border-border transition-all w-full md:w-[420px] overflow-hidden">
-        {isEditingCustom ? (
-          <div className="flex items-center w-full p-1.5 bg-muted/30">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={handleBackClick}
-              aria-label={t('common.back')}
-            >
-              <ChevronLeftIcon className="text-xl" />
-            </Button>
-            <div className="border-l h-6 mx-2 border-border"></div>
+      {isEditingCustom ? (
+        <div className="flex items-center gap-1.5 rounded-lg border-[0.5px] border-border-1 bg-secondary/70 p-1 w-full md:w-[380px]">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={handleBackClick}
+            className="size-7 shrink-0"
+            aria-label={t('common.back')}
+          >
+            <ChevronLeftIcon className="size-4" />
+          </Button>
+          <div className="h-4 w-px bg-border-1 shrink-0" />
+          <div className="flex-1 min-w-0">
             <TimestampSelector
               timestamp={timestamp}
               onChange={handleTimestampChange}
@@ -74,21 +75,28 @@ const GlobalTimestampManager: React.FC<GlobalTimestampManagerProps> = ({ mode, s
               timeFormat={timeFormat}
             />
           </div>
-        ) : (
-          <div className="flex w-full">
-            {modes.map((m, i) => (
-              <Button
+        </div>
+      ) : (
+        <div className="inline-flex items-center rounded-lg border-[0.5px] border-border-1 bg-secondary/70 p-0.5 w-full md:w-auto">
+          {modes.map((m) => {
+            const active = mode === m.key;
+            return (
+              <button
                 key={m.key}
-                variant={mode === m.key ? 'default' : 'ghost'}
+                type="button"
                 onClick={() => handleModeClick(m.key)}
-                className={`flex-1 h-11 text-[10px] font-black uppercase tracking-widest rounded-none ${i > 0 ? 'border-l border-border' : ''}`}
+                className={`flex-1 md:flex-none h-7 px-3.5 rounded-md text-xs font-medium transition-colors duration-100 cursor-pointer outline-none select-none ${
+                  active
+                    ? 'bg-card text-foreground border-[0.5px] border-border-1'
+                    : 'text-muted-foreground-1 hover:text-foreground border-[0.5px] border-transparent'
+                }`}
               >
                 {m.label}
-              </Button>
-            ))}
-          </div>
-        )}
-      </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

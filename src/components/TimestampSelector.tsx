@@ -1,8 +1,8 @@
 import React, { useMemo } from 'react';
 import { Timestamp, DateFormat, TimeFormat } from '../types';
 import { CloseIcon, UpdateIcon } from './Icons';
+import { Clock } from 'lucide-react';
 import { useI18n } from '../contexts/I18nContext';
-import { Button } from '@/components/ui/button';
 
 interface TimestampSelectorProps {
   timestamp: Timestamp;
@@ -140,57 +140,62 @@ const TimestampSelector: React.FC<TimestampSelectorProps> = ({ timestamp, onChan
 
   return (
     <div className="w-full" onClick={(e) => e.stopPropagation()}>
-      <div className="flex items-center justify-between w-full">
-        <div className="flex items-center gap-1.5 flex-grow">
-          <input
-            type="text"
-            value={displayValue}
-            placeholder={placeholder}
-            onChange={handleInputChange}
-            onClick={(e) => e.stopPropagation()}
+      <div
+        className={`flex items-center gap-1 w-full h-7 rounded-md bg-input/80 px-1.5 transition-colors duration-100 focus-within:bg-input focus-within:ring-1 focus-within:ring-ring/50 ${
+          disabled ? 'opacity-40 pointer-events-none' : 'hover:bg-input'
+        }`}
+      >
+        <Clock className="size-3.5 shrink-0 text-muted-foreground-2 ml-0.5 pointer-events-none" />
+
+        <input
+          type="text"
+          value={displayValue}
+          placeholder={placeholder}
+          onChange={handleInputChange}
+          onClick={(e) => e.stopPropagation()}
+          disabled={disabled}
+          className="flex-1 min-w-0 h-full bg-transparent px-1 text-xs tabular-nums text-foreground placeholder:text-muted-foreground-2 outline-none disabled:cursor-not-allowed"
+          aria-label={t('timestampSelector.enterTimestamp')}
+        />
+
+        {timeFormat === '12h' && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onChange('ampm', (timestamp.ampm || 'AM') === 'AM' ? 'PM' : 'AM');
+            }}
             disabled={disabled}
-            className="w-full text-left text-[11px] font-bold tracking-widest rounded-sm px-3 py-1.5 h-8 outline-none border border-transparent focus:border-ring focus:opacity-100 transition-all disabled:opacity-30 disabled:cursor-not-allowed bg-accent text-foreground"
-            aria-label={t('timestampSelector.enterTimestamp')}
-          />
+            className="h-5 px-1.5 rounded bg-secondary/80 hover:bg-secondary text-[10px] font-medium tabular-nums text-muted-foreground-1 hover:text-foreground transition-colors shrink-0 cursor-pointer"
+            aria-label={t('timestampSelector.toggleAmPm')}
+          >
+            {timestamp.ampm || 'AM'}
+          </button>
+        )}
 
-          {timeFormat === '12h' && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={(e) => {
-                e.stopPropagation();
-                onChange('ampm', (timestamp.ampm || 'AM') === 'AM' ? 'PM' : 'AM');
-              }}
-              disabled={disabled}
-              className="w-12 h-8 text-[10px] font-black tracking-widest"
-              aria-label={t('timestampSelector.toggleAmPm')}
-            >
-              {timestamp.ampm || 'AM'}
-            </Button>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 ml-2">
-          <Button
-            variant="ghost"
-            size="icon-sm"
+        <div className="flex items-center gap-0.5 shrink-0">
+          <button
+            type="button"
             onClick={(e) => { e.stopPropagation(); onSetCurrent(); }}
             disabled={disabled}
-            className="size-8 bg-accent hover:bg-accent/80"
+            className="inline-flex size-5 items-center justify-center rounded text-muted-foreground-2 hover:bg-secondary hover:text-foreground transition-colors cursor-pointer outline-none"
+            title={t('timestampSelector.setCurrentTimestamp')}
             aria-label={t('timestampSelector.setCurrentTimestamp')}
           >
-            <UpdateIcon className="text-lg" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={(e) => { e.stopPropagation(); onClear(); }}
-            disabled={disabled}
-            className="size-8 bg-accent hover:bg-accent/80"
-            aria-label={t('timestampSelector.clearTimestamp')}
-          >
-            <CloseIcon className="text-lg" />
-          </Button>
+            <UpdateIcon className="size-3" />
+          </button>
+          {displayValue && (
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onClear(); }}
+              disabled={disabled}
+              className="inline-flex size-5 items-center justify-center rounded text-muted-foreground-2 hover:bg-secondary hover:text-foreground transition-colors cursor-pointer outline-none"
+              title={t('timestampSelector.clearTimestamp')}
+              aria-label={t('timestampSelector.clearTimestamp')}
+            >
+              <CloseIcon className="size-3" />
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -24,7 +24,7 @@ const TestResultsModal: React.FC<TestResultsModalProps> = ({ isOpen, onClose, re
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className={`w-1.5 h-1.5 rounded-full ${data.success ? 'bg-emerald-500' : 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.4)]'}`} />
-          <span className="text-[11px] font-bold uppercase tracking-wider text-foreground opacity-80">{title}</span>
+          <span className="text-[11px] tracking-wider text-foreground opacity-80">{title}</span>
         </div>
         <div className="flex items-center gap-3">
           <span className="text-[9px] font-mono text-muted-foreground opacity-50">{data.time}ms</span>
@@ -57,7 +57,7 @@ const TestResultsModal: React.FC<TestResultsModalProps> = ({ isOpen, onClose, re
           <div className="mb-6">
             <div className="flex items-center gap-2 mb-2 opacity-40">
               <SteamIcon className="text-xs" />
-              <span className="text-[9px] font-black uppercase tracking-[0.2em]">Steam</span>
+              <span className="text-[9px] tracking-[0.2em]">Steam</span>
             </div>
             <div className="bg-card rounded-xl border px-4">
               <ResultItem title="Backend" data={results.steam.backend} />
@@ -68,7 +68,7 @@ const TestResultsModal: React.FC<TestResultsModalProps> = ({ isOpen, onClose, re
           <div className="mb-6">
             <div className="flex items-center gap-2 mb-2 opacity-40">
               <HydraIcon className="text-xs" />
-              <span className="text-[9px] font-black uppercase tracking-[0.2em]">Hydra</span>
+              <span className="text-[9px] tracking-[0.2em]">Hydra</span>
             </div>
             <div className="bg-card rounded-xl border px-4">
               <ResultItem title="Backend" data={results.hydra.backend} />

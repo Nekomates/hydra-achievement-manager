@@ -1,8 +1,22 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useI18n } from '../contexts/I18nContext';
-import { getSteamLibraryInfo, getAchievementIniLastModified, getSteamGames, getGameWinePaths, getMonitoredDirectories, loadSettings } from '../tauri-api';
+import {
+  getSteamLibraryInfo,
+  getAchievementIniLastModified,
+  getSteamGames,
+  getGameWinePaths,
+  getMonitoredDirectories,
+  loadSettings,
+} from '../tauri-api';
 import { SteamSearchResult } from '../types';
-import { FolderIcon, SteamBrandIcon, HydraIcon, RetroAchievementsIcon } from './Icons';
+import {
+  FolderIcon,
+  SteamBrandIcon,
+  HydraIcon,
+  RetroAchievementsIcon,
+  CheckIcon,
+  SearchIcon,
+} from './Icons';
 import { useTheme } from '../contexts/ThemeContext';
 import { formatDateObj } from '../formatters';
 import { useMonitoredAchievements } from '../contexts/MonitoredAchievementsContext';
@@ -16,8 +30,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { getSteamHeaderUrl, getSteamLogoUrl } from '@/lib/steam-assets';
-import { XIcon } from 'lucide-react';
+import { getSteamHeaderUrl } from '@/lib/steam-assets';
+import { AlertTriangle, XIcon } from 'lucide-react';
 
 interface UnlockModalProps {
   isOpen: boolean;
@@ -47,11 +61,11 @@ const getCrackerName = (input: string) => {
   if (normalized.includes('/codex/')) return 'CODEX';
   if (normalized.includes('/rune/')) return 'RUNE';
   if (normalized.includes('/goldberg steamemu saves/') || normalized.includes('/gse saves/')) return 'Goldberg';
-  if (normalized.includes('/online fix/')) return 'ONLINE FIX';
+  if (normalized.includes('/online fix/') || normalized.includes('/onlinefix')) return 'OnlineFix';
   if (normalized.includes('/empress/')) return 'EMPRESS';
   if (normalized.includes('/creamapi/')) return 'CreamAPI';
   if (normalized.includes('/smartsteamemu/')) return 'SmartSteamEmu';
-  if (normalized.includes('/rld/') || normalized.includes('/reloaded/')) return 'RLE';
+  if (normalized.includes('/rld/') || normalized.includes('/reloaded/')) return 'RELOADED';
   if (normalized.includes('/skidrow/')) return 'SKIDROW';
   if (normalized.includes('/ali213/')) return 'ALi213';
   if (normalized.includes('/dodi/')) return 'DODI';
@@ -70,23 +84,26 @@ const getPrefixLabel = (path: string) => {
 };
 
 const getPathPreview = (path: string, steamVdfPath?: string | null) => {
-  if (path.startsWith('steam://')) return steamVdfPath || 'libraryfolders.vdf not found';
-  if (path.startsWith('retroachievements://')) return 'Unlock through RetroAchievements API';
+  if (path.startsWith('steam://')) return steamVdfPath || 'libraryfolders.vdf';
+  if (path.startsWith('retroachievements://')) return 'RetroAchievements API';
   const normalized = normalizePath(path);
   const isWinePath = normalized.includes('/drive_c/');
   const displayPath = isWinePath ? (normalized.split('/drive_c/')[1] || path) : path;
   return formatUsersForDisplay(displayPath);
 };
 
-const getMetricLabel = (existingAchievementCount: number | null, newAchievementCount: number) => {
-  if (existingAchievementCount === null) return 'New';
-  return (
-    <>
-      {existingAchievementCount}
-      <span className="mx-0.5 font-black">›</span>
-      {newAchievementCount}
-    </>
-  );
+const getDisplayTitleForPath = (path: string, steamVdfPath?: string | null) => {
+  if (path.startsWith('steam://')) return 'Steam Library';
+  if (path.startsWith('retroachievements://')) return 'RetroAchievements';
+  const normalized = normalizePath(path);
+  const isWinePath = normalized.includes('/drive_c/');
+  const crackerName = getCrackerName(path);
+  const prefixLabel = getPrefixLabel(path);
+  const preview = getPathPreview(path, steamVdfPath);
+  if (isWinePath) {
+    return [crackerName, getPathTitle(preview, prefixLabel)].filter(Boolean).join(' · ');
+  }
+  return getPathTitle(preview, path);
 };
 
 const PathRow: React.FC<{
@@ -98,85 +115,115 @@ const PathRow: React.FC<{
   steamVdfLastModified?: Date | null;
   newAchievementCount: number;
   onSelect: () => void;
-}> = ({ path, isSelected, existingAchievementCount, lastModified, steamVdfPath, steamVdfLastModified, newAchievementCount, onSelect }) => {
+}> = ({
+  path,
+  isSelected,
+  existingAchievementCount,
+  lastModified,
+  steamVdfPath,
+  steamVdfLastModified,
+  newAchievementCount,
+  onSelect,
+}) => {
   const { t } = useI18n();
   const { dateFormat, timeFormat } = useTheme();
   const isSteam = path.startsWith('steam://');
   const isRetroAchievements = path.startsWith('retroachievements://');
   const hasExistingFile = existingAchievementCount !== null && !isSteam && !isRetroAchievements;
-  const normalizedPath = normalizePath(path);
-  const isWinePath = !isSteam && !isRetroAchievements && normalizedPath.includes('/drive_c/');
-  const prefixGameId = normalizedPath.match(/\/wine-prefixes\/([^/]+)\/drive_c\//)?.[1] ?? null;
-  const wineUser = normalizedPath.match(/\/drive_c\/users\/([^/]+)\//i)?.[1] ?? null;
-  const crackerName = getCrackerName(path);
   const prefixLabel = getPrefixLabel(path);
   const displayPathFormatted = getPathPreview(path, steamVdfPath);
-  const displayTitle = isWinePath
-    ? [crackerName, getPathTitle(displayPathFormatted, prefixLabel)].filter(Boolean).join(' · ')
-    : getPathTitle(displayPathFormatted, path);
+  const displayTitle = getDisplayTitleForPath(path, steamVdfPath);
 
-  const formattedLastModified = lastModified ? formatDateObj(lastModified, dateFormat, timeFormat) : '';
-  const formattedSteamVdfLastModified = steamVdfLastModified ? formatDateObj(steamVdfLastModified, dateFormat, timeFormat) : '';
-  const lastModifiedText = isSteam
-    ? t('unlockModal.lastModified', { date: formattedSteamVdfLastModified || '--' })
-    : t('unlockModal.lastModified', { date: formattedLastModified || '--' });
-  const statusText = getMetricLabel(existingAchievementCount, newAchievementCount);
-  const badgeText = isSteam ? 'Steam' : isRetroAchievements ? 'RA' : hasExistingFile ? statusText : t('unlockModal.newPath');
-  const isFaded = !isSteam && !isRetroAchievements && !hasExistingFile && !isSelected;
+  const activeDate = isSteam ? steamVdfLastModified : lastModified;
+  const formattedDate = activeDate ? formatDateObj(activeDate, dateFormat, timeFormat) : null;
 
   return (
     <div
-      className={cn(
-        'group relative overflow-hidden rounded-xl border transition-all duration-200 cursor-pointer min-h-[92px]',
-        isFaded && 'opacity-55',
-        isSelected
-          ? 'border-foreground/80 bg-accent shadow-[0_0_0_1px_hsl(var(--foreground)/0.35)]'
-          : 'border-border hover:border-foreground/25 hover:bg-accent/60'
-      )}
-      onClick={onSelect}
       role="radio"
       aria-checked={isSelected}
       tabIndex={0}
-      onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && onSelect()}
+      onClick={onSelect}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelect();
+        }
+      }}
+      className={cn(
+        'group flex items-center gap-3 rounded-(--radius-card) px-3.5 py-2.5 transition-colors duration-150 cursor-pointer select-none outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
+        isSelected
+          ? 'bg-primary/[0.09] hover:bg-primary/[0.12]'
+          : 'bg-card hover:bg-secondary/50'
+      )}
     >
-      <div className="grid min-h-[96px] grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 sm:px-4.5 sm:py-3.5">
-        <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center justify-self-center overflow-hidden text-foreground/85">
-          {isSteam ? (
-            <SteamBrandIcon className="h-8 w-8" />
-          ) : isRetroAchievements ? (
-            <RetroAchievementsIcon className="h-8 w-8 text-foreground/85" />
-          ) : prefixLabel === 'Hydra Launcher prefix' ? (
-            <HydraIcon className="h-8 w-8 text-foreground/85" />
-          ) : (
-            <FolderIcon className="leading-none" style={{ fontSize: '2.25rem' }} />
+      <div
+        className={cn(
+          'flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors duration-150',
+          isSelected
+            ? 'bg-primary/15 text-primary'
+            : 'bg-secondary/70 text-muted-foreground-1 group-hover:text-foreground'
+        )}
+      >
+        {isSteam ? (
+          <SteamBrandIcon className="size-4.5" />
+        ) : isRetroAchievements ? (
+          <RetroAchievementsIcon className="size-4.5" />
+        ) : prefixLabel === 'Hydra Launcher prefix' ? (
+          <HydraIcon className="size-4.5" />
+        ) : (
+          <FolderIcon className="size-4.5" />
+        )}
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2 min-w-0">
+          <p className="truncate text-sm font-medium text-foreground">
+            {displayTitle}
+          </p>
+          {formattedDate && (
+            <span className="shrink-0 text-[11px] text-muted-foreground-2 tabular-nums">
+              {formattedDate}
+            </span>
           )}
         </div>
+        <p
+          className="mt-0.5 truncate text-xs text-muted-foreground-2"
+          title={displayPathFormatted}
+        >
+          {displayPathFormatted}
+        </p>
+      </div>
 
-        <div className="min-w-0 self-center space-y-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <p className="min-w-0 truncate text-sm font-semibold leading-5 text-foreground">
-              {isSteam ? 'Steam Library' : isRetroAchievements ? 'RetroAchievements' : displayTitle}
-            </p>
-          </div>
-
-          <p className="whitespace-normal break-all text-[11px] font-medium leading-4 text-muted-foreground" title={displayPathFormatted}>
-            {displayPathFormatted}
-          </p>
-
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-medium text-muted-foreground">
-            <span className="truncate" title={lastModifiedText}>
-              {lastModifiedText}
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center self-center">
-          <span
-            className={cn('inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-semibold whitespace-nowrap bg-muted text-muted-foreground')}
-          >
-            {badgeText}
-          </span>
-        </div>
+      <div
+        className={cn(
+          'inline-flex h-5 shrink-0 items-center overflow-hidden rounded-md transition-colors duration-150',
+          isSelected ? 'bg-secondary/90' : 'bg-secondary/60'
+        )}
+      >
+        <span
+          className={cn(
+            'inline-flex h-full items-center px-1.5 text-[11px] font-medium tabular-nums whitespace-nowrap',
+            hasExistingFile ? 'text-foreground/90' : 'text-muted-foreground-2'
+          )}
+        >
+          {isSteam
+            ? 'Steam'
+            : isRetroAchievements
+              ? 'RA'
+              : hasExistingFile
+                ? `${existingAchievementCount} → ${newAchievementCount}`
+                : t('unlockModal.newPath')}
+        </span>
+        <span
+          className={cn(
+            'inline-flex size-5 items-center justify-center transition-colors duration-150',
+            isSelected
+              ? 'bg-primary text-primary-foreground'
+              : 'bg-secondary/80 text-transparent group-hover:text-muted-foreground-2/60'
+          )}
+        >
+          <CheckIcon className="size-3" />
+        </span>
       </div>
     </div>
   );
@@ -187,12 +234,17 @@ type ProviderKey = 'steam' | 'retroachievements' | 'hydra' | 'global';
 interface ProviderGroup {
   key: ProviderKey;
   title: string;
-  subtitle: string;
   paths: string[];
   icon: React.ReactNode;
 }
 
-const UnlockModal: React.FC<UnlockModalProps> = ({ isOpen, onClose, onConfirm, game, newAchievementCount, unlockMode }) => {
+const UnlockModal: React.FC<UnlockModalProps> = ({
+  isOpen,
+  onClose,
+  onConfirm,
+  game,
+  newAchievementCount,
+}) => {
   const { t } = useI18n();
   const { games: monitoredGames } = useMonitoredAchievements();
   const [selectedPath, setSelectedPath] = useState('');
@@ -204,75 +256,82 @@ const UnlockModal: React.FC<UnlockModalProps> = ({ isOpen, onClose, onConfirm, g
   const [hasSteamPathForCurrentGame, setHasSteamPathForCurrentGame] = useState(false);
   const [hasRetroAchievementsWebSession, setHasRetroAchievementsWebSession] = useState(false);
   const [activeProvider, setActiveProvider] = useState<ProviderKey>('steam');
-  const [gameLogoFailed, setGameLogoFailed] = useState(false);
+  const [pathFilter, setPathFilter] = useState('');
+  const [headerImageFailed, setHeaderImageFailed] = useState(false);
+
   const isLinux = getAppPlatform() === 'linux';
-  const isRetroAchievementsGame = (game as any)?.source === 'retroachievements' || (game as any)?.directory === 'retroachievements://';
+  const isRetroAchievementsGame =
+    (game as any)?.source === 'retroachievements' ||
+    (game as any)?.directory === 'retroachievements://';
 
   useEffect(() => {
-    if (isOpen) {
-      setSelectedPath('');
-      setIniLastModifiedByPath({});
-      setHasSteamPathForCurrentGame(false);
-      setGameLogoFailed(false);
-      setGameWinePaths([]);
-      setGlobalPaths([]);
-      const gameId = game?.id?.toString();
-      getMonitoredDirectories()
+    if (!isOpen) return;
+
+    setSelectedPath('');
+    setPathFilter('');
+    setIniLastModifiedByPath({});
+    setHasSteamPathForCurrentGame(false);
+    setHeaderImageFailed(false);
+    setGameWinePaths([]);
+    setGlobalPaths([]);
+
+    const gameId = game?.id?.toString();
+    getMonitoredDirectories()
+      .then((dirs: any[]) => {
+        const paths = dirs
+          .filter((d: any) => d.enabled && !isHydraWinePrefixPath(d.path))
+          .map((d: any) => d.path)
+          .filter((path: string) => !path.startsWith('steam://'));
+        setGlobalPaths(Array.from(new Set(paths)));
+      })
+      .catch(() => setGlobalPaths([]));
+
+    if (isLinux && gameId) {
+      getGameWinePaths(gameId)
         .then((dirs: any[]) => {
-          const paths = dirs
-            .filter((d: any) => d.enabled && !isHydraWinePrefixPath(d.path))
-            .map((d: any) => d.path)
-            .filter((path: string) => !path.startsWith('steam://'));
-          setGlobalPaths(Array.from(new Set(paths)));
+          const paths = dirs.filter((d: any) => d.enabled).map((d: any) => d.path);
+          setGameWinePaths(paths);
         })
-        .catch(() => setGlobalPaths([]));
-      if (isLinux && gameId) {
-        getGameWinePaths(gameId)
-          .then((dirs: any[]) => {
-            const paths = dirs.filter((d: any) => d.enabled).map((d: any) => d.path);
-            setGameWinePaths(paths);
-          })
-          .catch(() => setGameWinePaths([]));
-      }
-      getSteamGames()
-        .then((steamGames: any[]) => {
-          const gameId = game?.id?.toString();
-          const found = Array.isArray(steamGames)
-            && steamGames.some((g: any) => g?.gameId?.toString() === gameId);
-          setHasSteamPathForCurrentGame(found);
-        })
-        .catch(() => {
-          setHasSteamPathForCurrentGame(false);
-        });
-      getSteamLibraryInfo()
-        .then((info: any) => {
-          setSteamVdfPath(info?.vdfPath ?? null);
-          setSteamVdfLastModified(
-            info?.lastModified ? new Date(info.lastModified * 1000) : null
-          );
-        })
-        .catch(() => {
-          setSteamVdfPath(null);
-          setSteamVdfLastModified(null);
-        });
-      loadSettings()
-        .then((settings) => {
-          setHasRetroAchievementsWebSession(!!String(settings?.retroAchievementsWebCookie || '').trim());
-        })
-        .catch(() => setHasRetroAchievementsWebSession(false));
+        .catch(() => setGameWinePaths([]));
     }
+
+    getSteamGames()
+      .then((steamGames: any[]) => {
+        const found =
+          Array.isArray(steamGames) &&
+          steamGames.some((g: any) => g?.gameId?.toString() === gameId);
+        setHasSteamPathForCurrentGame(found);
+      })
+      .catch(() => setHasSteamPathForCurrentGame(false));
+
+    getSteamLibraryInfo()
+      .then((info: any) => {
+        setSteamVdfPath(info?.vdfPath ?? null);
+        setSteamVdfLastModified(
+          info?.lastModified ? new Date(info.lastModified * 1000) : null
+        );
+      })
+      .catch(() => {
+        setSteamVdfPath(null);
+        setSteamVdfLastModified(null);
+      });
+
+    loadSettings()
+      .then((settings) => {
+        setHasRetroAchievementsWebSession(
+          !!String(settings?.retroAchievementsWebCookie || '').trim()
+        );
+      })
+      .catch(() => setHasRetroAchievementsWebSession(false));
   }, [isOpen, game, isLinux]);
 
   useEffect(() => {
     if (!isOpen || !game) return;
 
-    const localPaths = isLinux
-      ? [...gameWinePaths, ...globalPaths]
-      : globalPaths;
-    const allPaths = Array.from(new Set([
-      ...(hasSteamPathForCurrentGame ? ['steam://'] : []),
-      ...localPaths
-    ]));
+    const localPaths = isLinux ? [...gameWinePaths, ...globalPaths] : globalPaths;
+    const allPaths = Array.from(
+      new Set([...(hasSteamPathForCurrentGame ? ['steam://'] : []), ...localPaths])
+    );
 
     const iniPaths = allPaths.filter((p) => !p.startsWith('steam://'));
     if (iniPaths.length === 0) return;
@@ -300,11 +359,13 @@ const UnlockModal: React.FC<UnlockModalProps> = ({ isOpen, onClose, onConfirm, g
   }, [isOpen, game, monitoredGames, hasSteamPathForCurrentGame, gameWinePaths, globalPaths, isLinux]);
 
   const getExistingFileInfo = (path: string) => {
-    const gameInPath = monitoredGames.find(g => g.gameId === game.id.toString() && g.directory === path);
+    const gameInPath = monitoredGames.find(
+      (g) => g.gameId === game.id.toString() && g.directory === path
+    );
     if (gameInPath) {
       return {
         count: gameInPath.achievements.length,
-        lastModified: iniLastModifiedByPath[path] ?? gameInPath.lastModified
+        lastModified: iniLastModifiedByPath[path] ?? gameInPath.lastModified,
       };
     }
     return null;
@@ -319,66 +380,101 @@ const UnlockModal: React.FC<UnlockModalProps> = ({ isOpen, onClose, onConfirm, g
   const steamPaths = hasSteamPathForCurrentGame ? ['steam://'] : [];
   const retroAchievementsPaths = isRetroAchievementsGame ? ['retroachievements://'] : [];
   const hydraPaths = gameWinePaths;
-  const globalOnlyPaths = globalPaths.filter(p => !hydraPaths.includes(p));
+  const globalOnlyPaths = globalPaths.filter((p) => !hydraPaths.includes(p));
 
   const steamArtUrl = isRetroAchievementsGame
     ? ((game as any).imageUrl || (game as any).logoUrl || getSteamHeaderUrl(game.id))
     : getSteamHeaderUrl(game.id);
-  const gameLogoUrl = isRetroAchievementsGame
-    ? ((game as any).logoUrl || (game as any).imageUrl || getSteamLogoUrl(game.id))
-    : getSteamLogoUrl(game.id);
-  const providerGroups = useMemo<ProviderGroup[]>(() => ([
+
+  const providerGroups = useMemo<ProviderGroup[]>(() => [
     {
       key: 'steam',
       title: 'Steam',
-      subtitle: steamPaths.length > 0 ? 'Steamworks provider' : 'Unavailable for this game',
       paths: steamPaths,
-      icon: <SteamBrandIcon className="h-5 w-5" />,
+      icon: <SteamBrandIcon className="size-4" />,
     },
     {
       key: 'retroachievements',
       title: 'RetroAchievements',
-      subtitle: retroAchievementsPaths.length > 0 ? 'RetroAchievements API' : 'Only available for RetroAchievements games',
       paths: retroAchievementsPaths,
-      icon: <RetroAchievementsIcon className="h-5 w-5" />,
+      icon: <RetroAchievementsIcon className="size-4" />,
     },
-    ...(isLinux ? [{
-      key: 'hydra' as const,
-      title: 'Hydra',
-      subtitle: hydraPaths.length > 0 ? 'Per-game Wine prefixes' : 'No Hydra prefix found',
-      paths: hydraPaths,
-      icon: <HydraIcon className="h-5 w-5" />,
-    }] : []),
+    ...(isLinux
+      ? [
+          {
+            key: 'hydra' as const,
+            title: 'Hydra',
+            paths: hydraPaths,
+            icon: <HydraIcon className="size-4" />,
+          },
+        ]
+      : []),
     {
       key: 'global',
       title: t('unlockModal.globalPaths'),
-      subtitle: globalOnlyPaths.length > 0 ? 'Shared monitored folders' : 'No global path available',
       paths: globalOnlyPaths,
-      icon: <FolderIcon className="h-5 w-5" />,
+      icon: <FolderIcon className="size-4" />,
     },
-  ]), [globalOnlyPaths, hydraPaths, isLinux, retroAchievementsPaths, steamPaths, t]);
-  const availableProviderGroups = providerGroups.filter(group => group.paths.length > 0);
+  ], [globalOnlyPaths, hydraPaths, isLinux, retroAchievementsPaths, steamPaths, t]);
+
+  const availableProviderGroups = useMemo(
+    () => providerGroups.filter((group) => group.paths.length > 0),
+    [providerGroups]
+  );
 
   useEffect(() => {
     if (!isOpen) return;
-    if (!providerGroups.some(group => group.key === activeProvider && group.paths.length > 0)) {
-      setActiveProvider(availableProviderGroups[0]?.key || 'steam');
+    if (!availableProviderGroups.some((group) => group.key === activeProvider)) {
+      setActiveProvider(availableProviderGroups[0]?.key || 'global');
     }
-  }, [activeProvider, availableProviderGroups, isOpen, providerGroups]);
+  }, [activeProvider, availableProviderGroups, isOpen]);
 
-  const activeProviderGroup = providerGroups.find(group => group.key === activeProvider) || availableProviderGroups[0] || providerGroups[0];
+  const activeProviderGroup =
+    availableProviderGroups.find((group) => group.key === activeProvider) ||
+    availableProviderGroups[0] ||
+    providerGroups[0];
+
+  const { detectedPaths, otherPaths } = useMemo(() => {
+    const query = pathFilter.trim().toLowerCase();
+    const paths = activeProviderGroup?.paths ?? [];
+    const filtered = query
+      ? paths.filter((p) => {
+          const title = getDisplayTitleForPath(p, steamVdfPath).toLowerCase();
+          return title.includes(query) || p.toLowerCase().includes(query);
+        })
+      : paths;
+
+    const detected: string[] = [];
+    const other: string[] = [];
+
+    for (const p of filtered) {
+      const isSpecial = p.startsWith('steam://') || p.startsWith('retroachievements://');
+      const existing = getExistingFileInfo(p);
+      if (isSpecial || existing !== null) {
+        detected.push(p);
+      } else {
+        other.push(p);
+      }
+    }
+
+    return { detectedPaths: detected, otherPaths: other };
+  }, [activeProviderGroup, pathFilter, steamVdfPath, monitoredGames, iniLastModifiedByPath, game.id]);
+
+  useEffect(() => {
+    if (!isOpen || selectedPath) return;
+    if (detectedPaths.length === 1) {
+      setSelectedPath(detectedPaths[0]);
+    } else if (detectedPaths.length === 0 && otherPaths.length === 1) {
+      setSelectedPath(otherPaths[0]);
+    }
+  }, [isOpen, selectedPath, detectedPaths, otherPaths]);
 
   if (!isOpen) return null;
 
-  const showSteamCustomTimestampWarning =
-    selectedPath.startsWith('steam://');
-  const showRetroAchievementsCustomTimestampWarning =
-    selectedPath.startsWith('retroachievements://');
-  const steamWarningMessage = t('unlockModal.steamCustomTimestampWarning');
-  const retroAchievementsWarningMessage =
-    t('unlockModal.retroAchievementsCustomTimestampWarning');
-  const retroAchievementsWebSessionWarningMessage =
-    t('unlockModal.retroAchievementsWebSessionRequiredWarning');
+  const showSteamCustomTimestampWarning = selectedPath.startsWith('steam://');
+  const showRetroAchievementsCustomTimestampWarning = selectedPath.startsWith('retroachievements://');
+  const hasAnyPath = availableProviderGroups.length > 0;
+  const showSearch = (activeProviderGroup?.paths.length ?? 0) > 4;
 
   const renderPathItem = (path: string) => {
     const existingInfo = getExistingFileInfo(path);
@@ -397,128 +493,186 @@ const UnlockModal: React.FC<UnlockModalProps> = ({ isOpen, onClose, onConfirm, g
     );
   };
 
-  const hasAnyPath = steamPaths.length > 0 || retroAchievementsPaths.length > 0 || (isLinux && hydraPaths.length > 0) || globalOnlyPaths.length > 0;
-
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent showCloseButton={false} className="w-[94vw] max-w-[960px] sm:max-w-[960px] aspect-[16/9] max-h-[82vh] min-h-[500px] overflow-hidden p-0 bg-background">
+      <DialogContent
+        showCloseButton={false}
+        className="w-[94vw] max-w-[960px] sm:max-w-[960px] h-[580px] max-h-[84vh] flex flex-row gap-0 overflow-hidden p-0 bg-chrome rounded-(--radius-overlay) border-[0.5px] border-border-1 shadow-overlay"
+      >
         <DialogTitle className="sr-only">{t('unlockModal.title')}</DialogTitle>
-        <DialogClose
-          render={
-            <button
-              type="button"
-              className="absolute right-1 top-1 z-30 flex h-10 w-10 items-center justify-center border-0 bg-transparent p-0 text-white transition-colors hover:text-white/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-            />
-          }
-        >
-          <XIcon className="h-6 w-6" strokeWidth={2} />
-          <span className="sr-only">Close</span>
-        </DialogClose>
 
-        <div className="grid min-h-0 grid-cols-[200px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] overflow-hidden">
-          <aside className="row-span-2 flex flex-col border-r border-border/40 bg-muted/20">
-            <nav className="flex-1 space-y-1 p-3">
-              {providerGroups.map((group) => {
-                const isActive = group.key === activeProviderGroup.key;
-                const isDisabled = group.paths.length === 0;
-                const count = group.paths.length;
+        {/* Left Column: Game + Providers + Actions */}
+        <aside className="w-[260px] shrink-0 flex flex-col justify-between p-4 bg-chrome select-none">
+          <div className="space-y-4">
+            {/* Game Card */}
+            <div className="space-y-2.5">
+              {!headerImageFailed && steamArtUrl ? (
+                <div className="relative aspect-[16/9] w-full overflow-hidden rounded-lg bg-secondary">
+                  <img
+                    src={steamArtUrl}
+                    alt={game.name}
+                    onError={() => setHeaderImageFailed(true)}
+                    className="h-full w-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                  <span className="absolute bottom-2 left-2.5 right-2.5 truncate text-xs font-medium text-white drop-shadow-sm">
+                    {game.name}
+                  </span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2.5 rounded-lg bg-secondary/60 p-2.5">
+                  <FolderIcon className="size-4 shrink-0 text-muted-foreground-1" />
+                  <span className="truncate text-sm font-medium text-foreground">
+                    {game.name}
+                  </span>
+                </div>
+              )}
 
-                return (
-                  <button
-                    key={group.key}
-                    type="button"
-                    disabled={isDisabled}
-                    onClick={() => setActiveProvider(group.key)}
-                    className={cn(
-                      'group/provider relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-all duration-150',
-                      isActive
-                        ? 'bg-primary text-primary-foreground'
-                        : 'text-foreground/80 hover:bg-accent hover:text-foreground',
-                      isDisabled && 'cursor-not-allowed opacity-40'
-                    )}
-                  >
-                    <span className={cn(
-                      'flex h-6 w-6 shrink-0 items-center justify-center transition-colors',
-                      isActive ? 'text-primary-foreground' : 'text-muted-foreground group-hover/provider:text-foreground'
-                    )}>
-                      {group.icon}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate font-medium">{group.title}</span>
-                    <span className={cn(
-                      'tabular-nums text-xs font-semibold',
-                      isActive ? 'text-primary-foreground/80' : 'text-muted-foreground/60'
-                    )}>
-                      {count > 0 ? count : '—'}
-                    </span>
-                  </button>
-                );
-              })}
-            </nav>
-          </aside>
+              <div className="flex items-center justify-between px-1 text-xs text-muted-foreground-1">
+                <span className="truncate">{t('unlockModal.title')}</span>
+                <span className="shrink-0 rounded-md bg-secondary px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-foreground">
+                  {newAchievementCount}
+                </span>
+              </div>
+            </div>
 
-          <div className="min-w-0 overflow-y-auto">
-            <div className="relative h-40 overflow-hidden bg-muted sm:h-48">
-              <img
-                src={steamArtUrl}
-                alt=""
-                className="h-full w-full object-cover opacity-70"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).style.display = 'none';
-                }}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-background via-background/50 to-black/15" />
-              <div className="absolute inset-x-0 bottom-0 p-6">
-                <div className="flex h-9 min-w-0 items-center gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center text-white [&_svg]:h-7 [&_svg]:w-7">
-                    {activeProviderGroup.icon}
-                  </div>
-                  {gameLogoFailed ? (
-                    <p className="min-w-0 truncate text-2xl font-semibold leading-9 text-white">{game.name}</p>
-                  ) : (
-                    <img
-                      src={gameLogoUrl}
-                      alt={game.name}
-                      className="max-h-12 min-w-0 max-w-[min(430px,76%)] object-contain object-left"
-                      onError={() => setGameLogoFailed(true)}
-                    />
+            {/* Providers */}
+            {hasAnyPath && (
+              <nav className="flex flex-col gap-1">
+                {availableProviderGroups.map((group) => {
+                  const isActive = group.key === activeProviderGroup.key;
+                  return (
+                    <button
+                      key={group.key}
+                      type="button"
+                      onClick={() => {
+                        setActiveProvider(group.key);
+                        setPathFilter('');
+                      }}
+                      className={cn(
+                        'flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-sm font-medium transition-colors duration-100 cursor-pointer outline-none select-none',
+                        isActive
+                          ? 'bg-secondary text-foreground'
+                          : 'text-muted-foreground-1 hover:bg-secondary/60 hover:text-foreground'
+                      )}
+                    >
+                      <span className="shrink-0">{group.icon}</span>
+                      <span className="min-w-0 flex-1 truncate text-left">{group.title}</span>
+                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground-2">
+                        {group.paths.length}
+                      </span>
+                    </button>
+                  );
+                })}
+              </nav>
+            )}
+          </div>
+
+          {/* Bottom Actions inside Left Column */}
+          <div className="space-y-2 pt-3">
+            {(showSteamCustomTimestampWarning || showRetroAchievementsCustomTimestampWarning) && (
+              <div className="flex items-start gap-2 rounded-lg bg-amber-500/10 p-2.5 text-[11px] leading-relaxed text-amber-300/90">
+                <AlertTriangle className="size-3.5 shrink-0 mt-0.5 text-amber-400" />
+                <div>
+                  <p>
+                    {showRetroAchievementsCustomTimestampWarning
+                      ? t('unlockModal.retroAchievementsCustomTimestampWarning')
+                      : t('unlockModal.steamCustomTimestampWarning')}
+                  </p>
+                  {showRetroAchievementsCustomTimestampWarning && !hasRetroAchievementsWebSession && (
+                    <p className="mt-1 text-amber-300/75">
+                      {t('unlockModal.retroAchievementsWebSessionRequiredWarning')}
+                    </p>
                   )}
                 </div>
               </div>
-            </div>
-
-            <div className="p-5">
-              {hasAnyPath && activeProviderGroup.paths.length > 0 ? (
-                <div className="grid gap-3">
-                  {activeProviderGroup.paths.map(renderPathItem)}
-                </div>
-              ) : (
-                <div className="flex min-h-[180px] flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-muted/60 bg-muted/20 p-10 text-center">
-                  <FolderIcon className="text-3xl opacity-20" />
-                  <p className="text-xs font-bold uppercase tracking-widest leading-relaxed text-muted-foreground/60">
-                    {hasAnyPath ? activeProviderGroup.subtitle : t('unlockModal.noPathsFound')}
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-2 px-5 py-3">
-            {(showSteamCustomTimestampWarning || showRetroAchievementsCustomTimestampWarning) && (
-              <div className="w-full rounded-md border px-3 py-2 text-[10px] font-semibold leading-relaxed bg-muted/50 text-muted-foreground">
-                <p>{showRetroAchievementsCustomTimestampWarning ? retroAchievementsWarningMessage : steamWarningMessage}</p>
-                {showRetroAchievementsCustomTimestampWarning && !hasRetroAchievementsWebSession && (
-                  <p className="mt-1.5">{retroAchievementsWebSessionWarningMessage}</p>
-                )}
-              </div>
             )}
-            <div className="flex w-full gap-2">
-              <Button variant="ghost" onClick={onClose} className="flex-1 h-9 text-sm font-medium text-muted-foreground hover:text-foreground">
-                {t('unlockModal.cancel')}
-              </Button>
-              <Button onClick={handleConfirm} disabled={!selectedPath} className="flex-1 h-9 text-sm font-semibold">
+
+            <div className="flex items-center gap-2">
+              <Button
+                onClick={handleConfirm}
+                disabled={!selectedPath}
+                className="flex-1 h-9 text-sm font-medium"
+              >
                 {t('unlockModal.unlockHere')}
               </Button>
+              <DialogClose
+                render={
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className="size-9 shrink-0 text-muted-foreground-1 hover:text-foreground"
+                    aria-label={t('unlockModal.cancel')}
+                  />
+                }
+              >
+                <XIcon className="size-4" />
+              </DialogClose>
             </div>
+          </div>
+        </aside>
+
+        {/* Right Column: Panel with Paths */}
+        <div className="flex-1 min-w-0 m-2 ml-0 rounded-(--radius-panel) bg-panel flex flex-col overflow-hidden">
+          {showSearch && (
+            <div className="shrink-0 px-4 pt-3.5 pb-2">
+              <div className="relative">
+                <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground-2" />
+                <input
+                  type="text"
+                  value={pathFilter}
+                  onChange={(e) => setPathFilter(e.target.value)}
+                  placeholder={t('unlockModal.filterPaths')}
+                  className="h-8 w-full rounded-md bg-input/80 pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground-2 outline-none hover:bg-input focus:bg-input focus:ring-1 focus:ring-ring/50 transition-colors"
+                />
+              </div>
+            </div>
+          )}
+
+          <div className={cn('flex-1 min-h-0 overflow-y-auto custom-scrollbar px-4 pb-4 space-y-4', showSearch ? 'pt-1' : 'pt-4')}>
+            {!hasAnyPath ? (
+              <div className="flex h-full min-h-[200px] flex-col items-center justify-center gap-2.5 rounded-(--radius-card) bg-card/50 p-8 text-center">
+                <FolderIcon className="size-8 text-muted-foreground-2/50" />
+                <p className="text-sm text-muted-foreground-2">
+                  {t('unlockModal.noPathsFound')}
+                </p>
+              </div>
+            ) : detectedPaths.length === 0 && otherPaths.length === 0 ? (
+              <div className="flex h-full min-h-[180px] flex-col items-center justify-center gap-2 text-center">
+                <SearchIcon className="size-7 text-muted-foreground-2/40" />
+                <p className="text-xs text-muted-foreground-2">
+                  {t('unlockModal.noPathsFound')}
+                </p>
+              </div>
+            ) : (
+              <>
+                {detectedPaths.length > 0 && (
+                  <section className="space-y-1.5">
+                    {otherPaths.length > 0 && (
+                      <h3 className="px-1 text-xs font-medium text-muted-foreground-1">
+                        {t('unlockModal.detectedPaths')}
+                      </h3>
+                    )}
+                    <div className="grid gap-1.5" role="radiogroup">
+                      {detectedPaths.map(renderPathItem)}
+                    </div>
+                  </section>
+                )}
+
+                {otherPaths.length > 0 && (
+                  <section className="space-y-1.5">
+                    {detectedPaths.length > 0 && (
+                      <h3 className="px-1 text-xs font-medium text-muted-foreground-2">
+                        {t('unlockModal.otherPaths')}
+                      </h3>
+                    )}
+                    <div className="grid gap-1.5" role="radiogroup">
+                      {otherPaths.map(renderPathItem)}
+                    </div>
+                  </section>
+                )}
+              </>
+            )}
           </div>
         </div>
       </DialogContent>

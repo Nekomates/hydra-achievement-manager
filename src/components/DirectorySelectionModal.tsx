@@ -56,13 +56,13 @@ const DirectoryItem: React.FC<{
         </span>
         <div className="flex-1 min-w-0 space-y-1">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="flex-shrink-0 rounded-md border px-1.5 py-0.5 text-[8px] font-black uppercase tracking-[0.14em] text-muted-foreground border-border">
+            <span className="flex-shrink-0 rounded-md border px-1.5 py-0.5 text-[8px] tracking-[0.14em] text-muted-foreground border-border">
               {isSteam ? 'STEAM' : 'LOCAL'}
             </span>
-            <p className="font-bold text-sm truncate min-w-0 text-foreground">
+            <p className="text-sm truncate min-w-0 text-foreground">
               {isSteam ? dir.name : displayTitle}
             </p>
-            <span className="text-[10px] font-semibold opacity-70 ml-auto flex-shrink-0 whitespace-nowrap text-muted-foreground">
+            <span className="text-[10px] opacity-70 ml-auto flex-shrink-0 whitespace-nowrap text-muted-foreground">
               {dir.achievementCount} {t('common.achievements').toLowerCase()}
             </span>
           </div>
