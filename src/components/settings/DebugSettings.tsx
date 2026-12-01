@@ -134,7 +134,11 @@ const DebugSettings: React.FC<DebugSettingsProps> = ({
       try {
         const baseUrl = (import.meta.env.VITE_HYDRA_API_URL || "https://hydra-api-us-east-1.losbroxas.org").replace(/\/+$/, "");
         const hydraUrl = `${baseUrl}/games/steam/${testGameId}/achievements`;
-        const response = await tauriFetch(hydraUrl, { method: "GET" });
+        const hydraToken = await invoke<string | null>("get_hydra_access_token").catch(() => null);
+        const response = await tauriFetch(hydraUrl, {
+          method: "GET",
+          headers: hydraToken ? { Authorization: `Bearer ${hydraToken}` } : undefined,
+        });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         await response.json();
         results.hydra.frontend = {

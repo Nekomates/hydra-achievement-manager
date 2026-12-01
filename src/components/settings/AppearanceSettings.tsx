@@ -3,7 +3,6 @@ import { Theme, useTheme } from "../../contexts/ThemeContext";
 import {
   SidebarGameScale,
   GamesViewMode,
-  TitleBarMode,
   ApiSource,
 } from "../../types";
 import { useI18n } from "../../contexts/I18nContext";
@@ -29,8 +28,6 @@ const AppearanceSettings: React.FC<{
   setSelectedMarquee: (marquee: boolean) => void;
   selectedGamesViewMode: GamesViewMode;
   setSelectedGamesViewMode: (mode: GamesViewMode) => void;
-  selectedTitleBarMode: TitleBarMode;
-  setSelectedTitleBarMode: (mode: TitleBarMode) => void;
   selectedHideHiddenAchievements: boolean;
   setSelectedHideHiddenAchievements: (enabled: boolean) => void;
   selectedApi: ApiSource;
@@ -43,8 +40,6 @@ const AppearanceSettings: React.FC<{
   setSelectedMarquee,
   selectedGamesViewMode,
   setSelectedGamesViewMode,
-  selectedTitleBarMode,
-  setSelectedTitleBarMode,
   selectedHideHiddenAchievements,
   setSelectedHideHiddenAchievements,
   selectedApi,
@@ -140,40 +135,8 @@ const AppearanceSettings: React.FC<{
         </div>
       </SettingsSection>
 
-      <SettingsSection title={t("settings.appearance.titleBarMode")}>
-        <SettingsPanel>
-          <SettingsRow
-            label={t("settings.appearance.titleBarMode")}
-            description={t("settings.appearance.titleBarModeDesc")}
-          >
-            <SegmentedControl
-              value={selectedTitleBarMode}
-              onChange={setSelectedTitleBarMode}
-              options={[
-                { value: "hidden", label: t("settings.appearance.titleBarHidden") },
-                { value: "custom", label: t("settings.appearance.titleBarCustom") },
-                { value: "native", label: t("settings.appearance.titleBarNative") },
-              ]}
-            />
-          </SettingsRow>
-        </SettingsPanel>
-      </SettingsSection>
-
       <SettingsSection>
         <SettingsPanel>
-          <SettingsRow
-            label={t("settings.appearance.viewMode")}
-            description={t("settings.appearance.viewModeDesc")}
-          >
-            <SegmentedControl
-              value={selectedGamesViewMode}
-              onChange={setSelectedGamesViewMode}
-              options={[
-                { value: "grid", label: t("settings.appearance.grid") },
-                { value: "list", label: t("settings.appearance.list") },
-              ]}
-            />
-          </SettingsRow>
 
           <SettingsRow
             label={t("settings.appearance.sidebarGameScale")}

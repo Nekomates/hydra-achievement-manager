@@ -69,7 +69,7 @@ const UpdateSettings: React.FC = () => {
         <div className="flex flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-base font-semibold text-foreground">
+              <span className="text-base text-foreground">
                 {currentVersionLabel}
               </span>
               <StatusBadge variant={isUpToDate ? "success" : "warning"}>
@@ -111,7 +111,7 @@ const UpdateSettings: React.FC = () => {
               <div
                 key={`${log.version}-${log.subVersion || index}`}
                 className={cn(
-                  "rounded-xl bg-card px-4 py-4 ring-1 ring-foreground/10",
+                  "rounded-(--radius-card) bg-card px-4 py-4 border-[0.5px] border-border shadow-card",
                   isCurrent && "ring-foreground/20",
                 )}
               >

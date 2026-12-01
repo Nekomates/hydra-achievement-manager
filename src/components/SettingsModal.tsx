@@ -27,7 +27,6 @@ import {
   ApiSource,
   GamesViewMode,
   SteamAchievementSource,
-  TitleBarMode,
 } from "../types";
 import { useTheme, Theme } from "../contexts/ThemeContext";
 import { useI18n, Language } from "../contexts/I18nContext";
@@ -77,8 +76,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onNotify
     sidebarWidth,
     gamesViewMode,
     setGamesViewMode,
-    titleBarMode,
-    setTitleBarMode,
   } = useTheme();
 
   const [selectedLanguage, setSelectedLanguage] = useState<Language>(language);
@@ -93,8 +90,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onNotify
     useState<boolean>(sidebarMarquee);
   const [selectedGamesViewMode, setSelectedGamesViewMode] =
     useState<GamesViewMode>(gamesViewMode);
-  const [selectedTitleBarMode, setSelectedTitleBarMode] =
-    useState<TitleBarMode>(titleBarMode);
   const [selectedHideHiddenAchievements, setSelectedHideHiddenAchievements] =
     useState<boolean>(hideHiddenAchievements);
   const [selectedApi, setSelectedApi] = useState<ApiSource>("hydra");
@@ -116,7 +111,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onNotify
     sidebarMarquee: sidebarMarquee,
     hideHiddenAchievements: hideHiddenAchievements,
     gamesViewMode: gamesViewMode,
-    titleBarMode: titleBarMode,
     selectedApi: "hydra" as ApiSource,
     steamApiKey: "",
     steamIntegrationEnabled: false,
@@ -159,8 +153,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onNotify
               );
             if (loadedSettings.gamesViewMode)
               setSelectedGamesViewMode(loadedSettings.gamesViewMode);
-            if (loadedSettings.titleBarMode)
-              setSelectedTitleBarMode(loadedSettings.titleBarMode);
             if (loadedSettings.hideHiddenAchievements !== undefined) {
               setSelectedHideHiddenAchievements(
                 loadedSettings.hideHiddenAchievements,
@@ -180,7 +172,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onNotify
               hideHiddenAchievements:
                 loadedSettings.hideHiddenAchievements ?? hideHiddenAchievements,
               gamesViewMode: loadedSettings.gamesViewMode || gamesViewMode,
-              titleBarMode: loadedSettings.titleBarMode || titleBarMode,
               selectedApi: loadedSettings.selectedApi || "hydra",
               steamApiKey: loadedSettings.steamApiKey || "",
               steamIntegrationEnabled:
@@ -226,7 +217,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onNotify
     [hideHiddenAchievements],
   );
   useEffect(() => setSelectedGamesViewMode(gamesViewMode), [gamesViewMode]);
-  useEffect(() => setSelectedTitleBarMode(titleBarMode), [titleBarMode]);
 
   useEffect(() => {
     const currentSettings = {
@@ -238,7 +228,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onNotify
       sidebarMarquee: selectedSidebarMarquee,
       hideHiddenAchievements: selectedHideHiddenAchievements,
       gamesViewMode: selectedGamesViewMode,
-      titleBarMode: selectedTitleBarMode,
       selectedApi: selectedApi,
       steamApiKey: steamApiKey,
       steamIntegrationEnabled: steamIntegrationEnabled,
@@ -259,7 +248,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onNotify
     selectedSidebarGameScale,
     selectedSidebarMarquee,
     selectedGamesViewMode,
-    selectedTitleBarMode,
     selectedHideHiddenAchievements,
     selectedApi,
     steamApiKey,
@@ -282,7 +270,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onNotify
         ? overrides.sidebarMarquee
         : selectedSidebarMarquee;
     const finalGamesViewMode = overrides.gamesViewMode || selectedGamesViewMode;
-    const finalTitleBarMode = overrides.titleBarMode || selectedTitleBarMode;
     const finalHideHiddenAchievements =
       overrides.hideHiddenAchievements !== undefined
         ? overrides.hideHiddenAchievements
@@ -318,8 +305,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onNotify
     }
     if (gamesViewMode !== finalGamesViewMode)
       setGamesViewMode(finalGamesViewMode);
-    if (titleBarMode !== finalTitleBarMode)
-      setTitleBarMode(finalTitleBarMode);
     if (hideSteamGamesWithoutAchievements !== finalHideSteamGamesWithoutAchievements) {
       setHideSteamGamesWithoutAchievements(finalHideSteamGamesWithoutAchievements);
     }
@@ -334,7 +319,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onNotify
       hideHiddenAchievements: finalHideHiddenAchievements,
       sidebarWidth: sidebarWidth,
       gamesViewMode: finalGamesViewMode,
-      titleBarMode: finalTitleBarMode,
       selectedApi: finalApi,
       steamApiKey: finalSteamApiKey,
       steamIntegrationEnabled: finalSteamIntegrationEnabled,
@@ -357,7 +341,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onNotify
         sidebarMarquee: finalSidebarMarquee,
         hideHiddenAchievements: finalHideHiddenAchievements,
         gamesViewMode: finalGamesViewMode,
-        titleBarMode: finalTitleBarMode,
         selectedApi: finalApi,
         steamApiKey: finalSteamApiKey,
         steamIntegrationEnabled: finalSteamIntegrationEnabled,
@@ -400,7 +383,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onNotify
     selectedSidebarGameScale,
     selectedSidebarMarquee,
     selectedGamesViewMode,
-    selectedTitleBarMode,
     selectedHideHiddenAchievements,
     selectedApi,
     steamApiKey,
@@ -506,8 +488,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onNotify
             setSelectedHideHiddenAchievements={setSelectedHideHiddenAchievements}
             selectedGamesViewMode={selectedGamesViewMode}
             setSelectedGamesViewMode={setSelectedGamesViewMode}
-            selectedTitleBarMode={selectedTitleBarMode}
-            setSelectedTitleBarMode={setSelectedTitleBarMode}
             selectedApi={selectedApi}
           />
         );

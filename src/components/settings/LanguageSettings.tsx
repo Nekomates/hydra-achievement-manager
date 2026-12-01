@@ -108,7 +108,7 @@ const LocaleSettings: React.FC<LocaleSettingsProps> = ({
         </div>
       </SettingsSection>
 
-      <SettingsSection title={t("settings.language.dateFormat")}>
+      <SettingsSection>
         <SettingsPanel>
           <SettingsRow
             label={t("settings.language.dateFormat")}
@@ -133,11 +133,7 @@ const LocaleSettings: React.FC<LocaleSettingsProps> = ({
               ]}
             />
           </SettingsRow>
-        </SettingsPanel>
-      </SettingsSection>
 
-      <SettingsSection title={t("settings.language.timeFormat")}>
-        <SettingsPanel>
           <SettingsRow
             label={t("settings.language.timeFormat")}
             description={t("settings.language.timeFormatDesc")}

@@ -14,13 +14,13 @@ export const SettingsPage: React.FC<{
   children: React.ReactNode;
   className?: string;
 }> = ({ title, description, children, className }) => (
-  <div className={cn("mx-auto w-full max-w-2xl space-y-8 pb-8", className)}>
-    <header className="space-y-1">
-      <h2 className="text-lg font-semibold tracking-tight text-foreground">
+  <div className={cn("mx-auto flex w-full max-w-3xl flex-col gap-10 px-6 pt-6 pb-10 md:pt-12", className)}>
+    <header className="flex flex-col gap-1">
+      <h1 className="text-xl font-medium text-foreground">
         {title}
-      </h2>
+      </h1>
       {description && (
-        <p className="text-sm text-muted-foreground leading-relaxed">
+        <p className="text-sm font-normal text-muted-foreground-2 leading-relaxed">
           {description}
         </p>
       )}
@@ -32,23 +32,31 @@ export const SettingsPage: React.FC<{
 export const SettingsSection: React.FC<{
   title?: string;
   description?: string;
+  action?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
-}> = ({ title, description, children, className }) => (
-  <section className={cn("space-y-3", className)}>
-    {(title || description) && (
-      <div className="space-y-0.5 px-1">
-        {title && (
-          <h3 className="text-sm font-medium text-foreground">{title}</h3>
+}> = ({ title, description, action, children, className }) => (
+  <section className={cn("flex flex-col gap-3", className)}>
+    {(title || description || action) && (
+      <div className="flex flex-col gap-1">
+        {(title || action) && (
+          <div className="flex min-h-7 items-center justify-between gap-3">
+            {title ? (
+              <h2 className="text-base font-medium text-foreground">{title}</h2>
+            ) : <span />}
+            {action}
+          </div>
         )}
         {description && (
-          <p className="text-xs text-muted-foreground leading-relaxed">
+          <p className="text-sm font-normal text-muted-foreground-2 leading-relaxed">
             {description}
           </p>
         )}
       </div>
     )}
-    {children}
+    <div className="flex flex-col gap-3">
+      {children}
+    </div>
   </section>
 );
 
@@ -57,8 +65,9 @@ export const SettingsPanel: React.FC<{
   className?: string;
 }> = ({ children, className }) => (
   <div
+    data-slot="card"
     className={cn(
-      "divide-y divide-border overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10",
+      "flex flex-col overflow-clip rounded-(--radius-card) bg-card border-[0.5px] border-border shadow-card divide-y-[0.5px] divide-border-1",
       className,
     )}
   >
@@ -76,21 +85,22 @@ export const SettingsRow: React.FC<{
   className?: string;
 }> = ({ label, description, children, disabled, className }) => (
   <div
+    data-slot="settings-row"
     className={cn(
-      "flex items-center justify-between gap-6 px-4 py-3.5",
-      disabled && "pointer-events-none opacity-50",
+      "group/row flex items-center justify-between gap-6 p-4",
+      disabled && "pointer-events-none opacity-55",
       className,
     )}
   >
-    <div className="min-w-0 flex-1 space-y-0.5">
+    <div className="min-w-0 flex-1 flex flex-col gap-0.5">
       <Label className="text-sm font-medium text-foreground">{label}</Label>
       {description && (
-        <p className="text-xs text-muted-foreground leading-relaxed">
+        <p className="text-sm font-normal text-muted-foreground-2 leading-relaxed">
           {description}
         </p>
       )}
     </div>
-    <div className="flex shrink-0 items-center">{children}</div>
+    <div className="flex shrink-0 items-center gap-2">{children}</div>
   </div>
 );
 
@@ -156,7 +166,7 @@ export const SegmentedControl = <T extends string>({
 }) => (
   <div
     className={cn(
-      "inline-flex rounded-lg bg-muted p-0.5",
+      "inline-flex items-center gap-0.5 rounded-lg border-[0.5px] border-border-2 bg-secondary p-0.5",
       className,
     )}
     role="group"
@@ -167,10 +177,10 @@ export const SegmentedControl = <T extends string>({
         type="button"
         onClick={() => onChange(opt.value)}
         className={cn(
-          "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+          "h-7 rounded-md px-2.5 text-xs font-medium transition-colors duration-100 cursor-pointer",
           value === opt.value
-            ? "bg-background text-foreground shadow-sm"
-            : "text-muted-foreground hover:text-foreground",
+            ? "bg-card text-foreground shadow-card"
+            : "text-muted-foreground-1 hover:text-foreground",
         )}
       >
         {opt.label}
@@ -193,22 +203,22 @@ export const OptionCard: React.FC<{
     type="button"
     onClick={onSelect}
     className={cn(
-      "relative flex w-full flex-col rounded-xl border p-4 text-left transition-colors",
+      "relative flex w-full flex-col rounded-(--radius-card) border-[0.5px] p-4 text-left transition-colors duration-100 cursor-pointer",
       selected
-        ? "border-foreground/30 bg-accent ring-1 ring-foreground/10"
-        : "border-border bg-card hover:bg-accent/50",
+        ? "border-primary bg-secondary"
+        : "border-border bg-card hover:bg-secondary/60",
       className,
     )}
   >
     <div className="flex items-start justify-between gap-3">
-      {icon && <span className="text-muted-foreground">{icon}</span>}
+      {icon && <span className="text-muted-foreground-1">{icon}</span>}
       {selected && (
-        <CheckIcon className="ml-auto text-base text-foreground" />
+        <CheckIcon className="ml-auto size-4 text-foreground" />
       )}
     </div>
     <p className="mt-2 text-sm font-medium text-foreground">{title}</p>
     {description && (
-      <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+      <p className="mt-1 text-xs text-muted-foreground-2 leading-relaxed">
         {description}
       </p>
     )}
@@ -243,19 +253,19 @@ export const ThemeSwatch: React.FC<{
     type="button"
     onClick={onSelect}
     className={cn(
-      "flex flex-col rounded-xl border p-3 text-left transition-colors",
+      "flex flex-col rounded-(--radius-card) border-[0.5px] p-3 text-left transition-colors duration-100 cursor-pointer",
       selected
-        ? "border-foreground/30 bg-accent ring-1 ring-foreground/10"
-        : "border-border bg-card hover:bg-accent/50",
+        ? "border-primary bg-secondary"
+        : "border-border bg-card hover:bg-secondary/60",
     )}
   >
     <div className="mb-2 flex items-center justify-between gap-2">
       <span className="truncate text-xs font-medium text-foreground">
         {name}
       </span>
-      {selected && <CheckIcon className="shrink-0 text-sm" />}
+      {selected && <CheckIcon className="shrink-0 size-3.5" />}
     </div>
-    <div className="flex h-8 overflow-hidden rounded-md">
+    <div className="flex h-8 overflow-hidden rounded-md border-[0.5px] border-border-1">
       {colors.map((color, i) => (
         <div
           key={`${name}-${i}`}
@@ -279,10 +289,10 @@ export const LanguageOption: React.FC<{
     type="button"
     onClick={onSelect}
     className={cn(
-      "flex items-center gap-3 rounded-xl border p-3 text-left transition-colors",
+      "flex items-center gap-3 rounded-(--radius-card) border-[0.5px] p-3 text-left transition-colors duration-100 cursor-pointer",
       selected
-        ? "border-foreground/30 bg-accent ring-1 ring-foreground/10"
-        : "border-border bg-card hover:bg-accent/50",
+        ? "border-primary bg-secondary"
+        : "border-border bg-card hover:bg-secondary/60",
     )}
   >
     <img
@@ -291,7 +301,7 @@ export const LanguageOption: React.FC<{
       className="h-5 w-7 shrink-0 rounded-sm object-cover"
     />
     <span className="truncate text-sm font-medium text-foreground">{name}</span>
-    {selected && <CheckIcon className="ml-auto shrink-0 text-sm" />}
+    {selected && <CheckIcon className="ml-auto shrink-0 size-3.5" />}
   </button>
 );
 
@@ -307,8 +317,8 @@ export const StatusBadge: React.FC<{
       "inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium",
       variant === "success" && "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
       variant === "warning" && "bg-amber-500/15 text-amber-600 dark:text-amber-400",
-      variant === "muted" && "bg-muted text-muted-foreground",
-      variant === "default" && "bg-accent text-foreground",
+      variant === "muted" && "bg-muted text-muted-foreground-1",
+      variant === "default" && "bg-secondary text-foreground",
       className,
     )}
   >
@@ -327,14 +337,14 @@ export const AccordionCard: React.FC<{
 }> = ({ expanded, onToggle, header, children, className }) => (
   <div
     className={cn(
-      "overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10",
+      "overflow-hidden rounded-(--radius-card) bg-card border-[0.5px] border-border shadow-card",
       className,
     )}
   >
     <button
       type="button"
       onClick={onToggle}
-      className="flex w-full items-center gap-3 p-4 text-left transition-colors hover:bg-accent/40"
+      className="flex w-full items-center gap-3 p-4 text-left transition-colors duration-100 hover:bg-secondary/50 cursor-pointer"
     >
       {header}
       <svg
@@ -346,7 +356,7 @@ export const AccordionCard: React.FC<{
         strokeLinejoin="round"
         aria-hidden
         className={cn(
-          "ml-auto h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200",
+          "ml-auto h-4 w-4 shrink-0 text-muted-foreground-2 transition-transform duration-200",
           expanded && "rotate-90",
         )}
       >
@@ -361,7 +371,7 @@ export const AccordionCard: React.FC<{
     >
       <div className="overflow-hidden">
         {children && (
-          <div className="space-y-2 border-t border-border p-4">{children}</div>
+          <div className="space-y-2 border-t-[0.5px] border-border-1 p-4">{children}</div>
         )}
       </div>
     </div>

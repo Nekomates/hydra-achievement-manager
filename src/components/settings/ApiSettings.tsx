@@ -45,7 +45,7 @@ const ApiSettings: React.FC<ApiSettingsProps> = ({
       title={t("settings.api.title")}
       description={t("settings.api.description")}
     >
-      <SettingsSection title={t("settings.api.title")}>
+      <SettingsSection>
         <OptionCardGrid>
           <OptionCard
             selected={selectedApi === "hydra"}

@@ -144,7 +144,7 @@ const SetupWizard: React.FC<{ onFinish: () => void }> = ({ onFinish }) => {
               <React.Fragment key={id}>
                 <button
                   type="button"
-                  className={`h-8 min-w-8 px-2 rounded-md border text-[10px] font-semibold ${active ? 'bg-foreground text-background border-foreground' : 'bg-transparent text-foreground border-border'}`}
+                  className={`h-8 min-w-8 px-2 rounded-md border text-[10px] ${active ? 'bg-foreground text-background border-foreground' : 'bg-transparent text-foreground border-border'}`}
                   onClick={() => id < step && setStep(id)}
                   disabled={id >= step}
                 >
@@ -169,7 +169,7 @@ const SetupWizard: React.FC<{ onFinish: () => void }> = ({ onFinish }) => {
               <div className="flex flex-col sm:flex-row items-center gap-8">
                 <img src={appLogo} alt="Project HAM" className="w-32 h-32 sm:w-40 sm:h-40" />
                 <div className="space-y-4 text-center sm:text-left">
-                  <h1 className="text-3xl font-semibold">{t('wizard.welcomeTitle')}</h1>
+                  <h1 className="text-3xl ">{t('wizard.welcomeTitle')}</h1>
                   <p className="text-sm opacity-70 max-w-2xl">{t('wizard.welcomeDesc')}</p>
                 </div>
               </div>
@@ -178,7 +178,7 @@ const SetupWizard: React.FC<{ onFinish: () => void }> = ({ onFinish }) => {
 
           {step === 2 && (
             <section className="max-w-4xl mx-auto py-4 text-center">
-              <h2 className="text-xl font-semibold mb-8">{t('wizard.selectLanguage')}</h2>
+              <h2 className="text-xl mb-8">{t('wizard.selectLanguage')}</h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 text-left">
                 {[
                   { id: 'en-US', name: 'English', cc: 'US' },
@@ -205,7 +205,7 @@ const SetupWizard: React.FC<{ onFinish: () => void }> = ({ onFinish }) => {
                         alt={langOption.name}
                         className="w-8 h-6 rounded mb-2"
                       />
-                      <div className="text-[11px] font-semibold">{langOption.name}</div>
+                      <div className="text-[11px] ">{langOption.name}</div>
                     </button>
                   );
                 })}
@@ -215,7 +215,7 @@ const SetupWizard: React.FC<{ onFinish: () => void }> = ({ onFinish }) => {
 
           {step === 3 && (
             <section className="max-w-4xl mx-auto py-4 space-y-8 text-center">
-              <h2 className="text-xl font-semibold">{t('wizard.achievementSource')}</h2>
+              <h2 className="text-xl ">{t('wizard.achievementSource')}</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {[
                   { id: 'hydra', label: t('settings.api.hydraApi'), desc: t('settings.api.hydraDescription'), icon: <HydraIcon className="text-3xl" /> },
@@ -233,7 +233,7 @@ const SetupWizard: React.FC<{ onFinish: () => void }> = ({ onFinish }) => {
                         {api.icon}
                         {selected && <CheckIcon className="text-lg" />}
                       </div>
-                      <h3 className="text-sm font-semibold mt-3">{api.label}</h3>
+                      <h3 className="text-sm mt-3">{api.label}</h3>
                       <p className="text-xs opacity-70 mt-2">{api.desc}</p>
                     </button>
                   );
@@ -243,7 +243,7 @@ const SetupWizard: React.FC<{ onFinish: () => void }> = ({ onFinish }) => {
               {selectedApi === 'steam' && (
                 <div className="max-w-2xl mx-auto space-y-4 text-left">
                   <div>
-                    <p className="text-[10px] font-semibold opacity-70">{t('wizard.securityAccessKey')}</p>
+                    <p className="text-[10px] opacity-70">{t('wizard.securityAccessKey')}</p>
                     <p className="text-[10px] opacity-60 mt-1">{t('wizard.localStorageOnly')}</p>
                   </div>
                   <div className="relative">
@@ -263,7 +263,7 @@ const SetupWizard: React.FC<{ onFinish: () => void }> = ({ onFinish }) => {
                     </button>
                   </div>
                   <label className="flex items-center justify-between rounded-md border border-border p-3 bg-muted">
-                    <span className="text-xs font-semibold">{t('wizard.enableSteamIntegration')}</span>
+                    <span className="text-xs ">{t('wizard.enableSteamIntegration')}</span>
                     <button
                       type="button"
                       className={`w-10 h-5 rounded-full relative ${steamIntegrationEnabled ? 'bg-emerald-500' : 'bg-gray-500/40'}`}
@@ -279,7 +279,7 @@ const SetupWizard: React.FC<{ onFinish: () => void }> = ({ onFinish }) => {
 
           {step === 4 && (
             <section className="max-w-4xl mx-auto py-4 text-center">
-              <h2 className="text-xl font-semibold mb-8">{t('wizard.visualStyle')}</h2>
+              <h2 className="text-xl mb-8">{t('wizard.visualStyle')}</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {themes.map((themeOption) => {
                   const selected = theme === themeOption.id;
@@ -291,7 +291,7 @@ const SetupWizard: React.FC<{ onFinish: () => void }> = ({ onFinish }) => {
                       onClick={() => setTheme(themeOption.id)}
                     >
                       <div className="flex items-center justify-between mb-2">
-                        <span className="text-[11px] font-semibold">{themeOption.name}</span>
+                        <span className="text-[11px] ">{themeOption.name}</span>
                         {selected && <CheckIcon className="text-lg" />}
                       </div>
                       <div className="h-10 rounded-md overflow-hidden flex">
@@ -308,18 +308,18 @@ const SetupWizard: React.FC<{ onFinish: () => void }> = ({ onFinish }) => {
 
           {step === 5 && (
             <section className="max-w-4xl mx-auto py-4 space-y-8 text-center">
-              <h2 className="text-xl font-semibold">{t('wizard.regionalFormats')}</h2>
+              <h2 className="text-xl ">{t('wizard.regionalFormats')}</h2>
               <div className="max-w-3xl mx-auto space-y-5 text-left">
                 <div className="rounded-lg border border-border p-4 bg-muted">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <p className="text-[10px] font-semibold opacity-70 mb-2">{t('wizard.datePreference')}</p>
+                      <p className="text-[10px] opacity-70 mb-2">{t('wizard.datePreference')}</p>
                       <div className="grid grid-cols-3 gap-2">
                         {(['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD'] as DateFormat[]).map((fmt) => (
                           <button
                             key={fmt}
                             type="button"
-                            className={`rounded-md border px-2 py-2 text-[10px] font-semibold text-center ${dateFormat === fmt ? 'bg-foreground text-background border-foreground' : 'bg-transparent text-foreground border-border'}`}
+                            className={`rounded-md border px-2 py-2 text-[10px] text-center ${dateFormat === fmt ? 'bg-foreground text-background border-foreground' : 'bg-transparent text-foreground border-border'}`}
                             onClick={() => setDateFormat(fmt)}
                           >
                             {dateExampleByFormat[fmt]}
@@ -328,13 +328,13 @@ const SetupWizard: React.FC<{ onFinish: () => void }> = ({ onFinish }) => {
                       </div>
                     </div>
                     <div>
-                      <p className="text-[10px] font-semibold opacity-70 mb-2">{t('wizard.timeSystem')}</p>
+                      <p className="text-[10px] opacity-70 mb-2">{t('wizard.timeSystem')}</p>
                       <div className="grid grid-cols-2 gap-2">
                         {(['24h', '12h'] as TimeFormat[]).map((fmt) => (
                           <button
                             key={fmt}
                             type="button"
-                            className={`rounded-md border px-2 py-2 text-[10px] font-semibold text-center ${timeFormat === fmt ? 'bg-foreground text-background border-foreground' : 'bg-transparent text-foreground border-border'}`}
+                            className={`rounded-md border px-2 py-2 text-[10px] text-center ${timeFormat === fmt ? 'bg-foreground text-background border-foreground' : 'bg-transparent text-foreground border-border'}`}
                             onClick={() => setTimeFormat(fmt)}
                           >
                             {timeExampleByFormat[fmt]}
@@ -345,7 +345,7 @@ const SetupWizard: React.FC<{ onFinish: () => void }> = ({ onFinish }) => {
                   </div>
                   <div className="mt-4 pt-3 border-t border-border flex items-center justify-between text-xs">
                     <span className="opacity-60">{sampleDate.toLocaleDateString(language, { year: 'numeric', month: '2-digit', day: '2-digit' })}</span>
-                    <span className="font-semibold">
+                    <span className="">
                       {sampleDate.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: timeFormat === '12h' })}
                     </span>
                   </div>
@@ -356,7 +356,7 @@ const SetupWizard: React.FC<{ onFinish: () => void }> = ({ onFinish }) => {
                 <div className="max-w-3xl mx-auto rounded-lg border border-border p-4 text-left bg-muted">
                   <div className="flex items-center gap-2 mb-2">
                     <FolderIcon className="text-base opacity-70" />
-                    <p className="text-[10px] font-semibold opacity-70">{t('wizard.winePrefixTitle')}</p>
+                    <p className="text-[10px] opacity-70">{t('wizard.winePrefixTitle')}</p>
                   </div>
                   <p className="text-xs opacity-70 mb-3">
                     {t('settings.monitored.winePrefixDescription')}
@@ -379,7 +379,7 @@ const SetupWizard: React.FC<{ onFinish: () => void }> = ({ onFinish }) => {
           type="button"
           onClick={prevStep}
           disabled={step === 1}
-          className="h-11 px-4 rounded-md border border-border text-xs font-semibold disabled:opacity-40 flex items-center gap-2"
+          className="h-11 px-4 rounded-md border border-border text-xs disabled:opacity-40 flex items-center gap-2"
         >
           <ChevronLeftIcon className="text-base" />
           {t('wizard.goBack')}
@@ -390,7 +390,7 @@ const SetupWizard: React.FC<{ onFinish: () => void }> = ({ onFinish }) => {
             type="button"
             onClick={nextStep}
             disabled={!canGoNext}
-            className="h-11 px-5 rounded-md text-xs font-semibold flex items-center gap-2 disabled:opacity-40 bg-foreground text-background"
+            className="h-11 px-5 rounded-md text-xs flex items-center gap-2 disabled:opacity-40 bg-foreground text-background"
           >
             {t('wizard.continue')}
             <ArrowRightIcon className="text-base" />
@@ -400,7 +400,7 @@ const SetupWizard: React.FC<{ onFinish: () => void }> = ({ onFinish }) => {
             type="button"
             onClick={handleFinish}
             disabled={isSaving}
-            className="h-11 px-5 rounded-md text-xs font-semibold flex items-center gap-2 disabled:opacity-40 bg-foreground text-background"
+            className="h-11 px-5 rounded-md text-xs flex items-center gap-2 disabled:opacity-40 bg-foreground text-background"
           >
             {isSaving ? t('settings.monitored.savingPrefix') : t('wizard.completeSetup')}
             <CheckIcon className="text-base" />

@@ -285,7 +285,7 @@ const SettingsContent: React.FC = () => {
             <button
               key={tab.id}
               onClick={() => setActiveSubTab(tab.id as SubTabId)}
-              className={`flex-1 flex items-center justify-center gap-1 px-4 py-2 rounded-lg transition-colors duration-200 text-sm font-semibold h-10 overflow-hidden text-ellipsis whitespace-nowrap ${activeSubTab === tab.id
+              className={`flex-1 flex items-center justify-center gap-1 px-4 py-2 rounded-lg transition-colors duration-200 text-sm h-10 overflow-hidden text-ellipsis whitespace-nowrap ${activeSubTab === tab.id
                 ? 'bg-foreground text-background shadow-sm'
                 : 'bg-muted text-muted-foreground hover:bg-accent hover:text-foreground'
                 }`}
@@ -309,7 +309,7 @@ const SettingsContent: React.FC = () => {
         <button
           onClick={handleSaveChanges}
           disabled={!isDirty}
-          className="w-48 flex-shrink-0 flex items-center justify-center gap-2 bg-foreground text-background hover:bg-foreground/90 font-semibold py-2 px-5 rounded-lg transition-all shadow-md disabled:opacity-60 disabled:cursor-not-allowed"
+          className="w-48 flex-shrink-0 flex items-center justify-center gap-2 bg-foreground text-background hover:bg-foreground/90 py-2 px-5 rounded-lg transition-all shadow-md disabled:opacity-60 disabled:cursor-not-allowed"
         >
           {isSaved ? (
             <>
