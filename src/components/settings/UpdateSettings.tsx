@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { UpdateIcon } from "../Icons";
 import { useTheme } from "../../contexts/ThemeContext";
 import { formatDateObj } from "../../formatters";
 import { useI18n } from "../../contexts/I18nContext";
-import { version as appVersion, versionDateTag as appVersionDateTag } from "../../../src-tauri/version.json";
-import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
+import { version as appVersion } from "../../../src-tauri/version.json";
+import { openExternal } from "../../tauri-api";
 import { Button } from "@/components/ui/button";
 import {
   SettingsPage,
@@ -13,52 +13,66 @@ import {
   StatusBadge,
 } from "./shared";
 import { cn } from "@/lib/utils";
+import {
+  compareSemver,
+  fetchGitHubReleases,
+  parseReleaseVersion,
+  stripMarkdown,
+  type GitHubRelease,
+} from "@/lib/github-updates";
 
-const UPDATES_URL =
-  import.meta.env.VITE_UPDATES_URL ||
-  "https://raw.githubusercontent.com/Levynsk/hydra-achievement-manager/refs/heads/main/updates.json";
+const toChangelogItems = (body: string | null): string[] => {
+  if (!body) return [];
+  return body
+    .split(/\r?\n/)
+    .map((line) => stripMarkdown(line).replace(/^[-*]\s+/, "").trim())
+    .filter((line) => line.length > 0 && line !== "```" && line !== "```text")
+    .slice(0, 8);
+};
+
+const PAGE_SIZE = 5;
 
 const UpdateSettings: React.FC = () => {
   const { dateFormat, timeFormat } = useTheme();
   const { t } = useI18n();
-  const [updates, setUpdates] = useState<
-    Array<{
-      version: string;
-      subVersion?: string;
-      changelog: string[];
-    }>
-  >([]);
+  const [releases, setReleases] = useState<GitHubRelease[]>([]);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [loadError, setLoadError] = useState(false);
   const [isChecking, setIsChecking] = useState(false);
   const [lastChecked, setLastChecked] = useState<Date | null>(null);
-  const currentSubVersion = appVersionDateTag || "";
-  const currentVersionLabel = `v${appVersion}${currentSubVersion ? ` ${currentSubVersion}` : ""}`;
+  const currentVersionLabel = `v${appVersion}`;
 
-  useEffect(() => {
-    tauriFetch(UPDATES_URL, { method: "GET" })
-      .then((res) => res.json())
-      .then((data) => setUpdates(data.updates || []))
-      .catch(() => console.error("Failed to fetch updates."));
+  const loadReleases = useCallback(async () => {
+    setIsChecking(true);
+    setLoadError(false);
+    try {
+      const data = await fetchGitHubReleases(100);
+      setReleases(data);
+      setVisibleCount(PAGE_SIZE);
+      setLastChecked(new Date());
+    } catch (error) {
+      console.error("Failed to fetch releases.", error);
+      setLoadError(true);
+    } finally {
+      setIsChecking(false);
+    }
   }, []);
 
-  const handleCheckForUpdates = () => {
-    setIsChecking(true);
-    setTimeout(() => {
-      setLastChecked(new Date());
-      setIsChecking(false);
-    }, 2000);
-  };
+  useEffect(() => {
+    loadReleases();
+  }, [loadReleases]);
 
   const lastCheckedFormatted = lastChecked
     ? formatDateObj(lastChecked, dateFormat, timeFormat)
     : t("settings.updates.never");
 
-  const latest = updates[updates.length - 1];
-  const latestSubVersion = latest?.subVersion || "";
+  const latest =
+    releases.find((release) => !release.prerelease) || releases[0];
+  const latestVersion = latest ? parseReleaseVersion(latest.tag_name) : "";
   const isUpToDate =
-    latest?.version === appVersion &&
-    latestSubVersion === currentSubVersion;
-
-  const recentUpdates = [...updates].reverse().slice(0, 5);
+    !latest || compareSemver(latestVersion, appVersion) <= 0;
+  const visibleReleases = releases.slice(0, visibleCount);
+  const hasMore = releases.length > visibleCount;
 
   return (
     <SettingsPage
@@ -85,9 +99,14 @@ const UpdateSettings: React.FC = () => {
               )}{" "}
               · {lastCheckedFormatted}
             </p>
+            {loadError && (
+              <p className="text-xs text-muted-foreground">
+                {t("settings.updates.fetchFailed")}
+              </p>
+            )}
           </div>
           <Button
-            onClick={handleCheckForUpdates}
+            onClick={loadReleases}
             disabled={isChecking}
             className="shrink-0"
           >
@@ -101,21 +120,37 @@ const UpdateSettings: React.FC = () => {
 
       <SettingsSection title={t("settings.updates.whatsNew")}>
         <div className="space-y-3">
-          {recentUpdates.map((log, index) => {
+          {releases.length === 0 && !isChecking && !loadError && (
+            <p className="text-sm text-muted-foreground">
+              {t("settings.updates.noReleases")}
+            </p>
+          )}
+          {visibleReleases.map((release) => {
+            const releaseVersion = parseReleaseVersion(release.tag_name);
             const isCurrent =
-              log.version === appVersion &&
-              (log.subVersion || "") === currentSubVersion;
-            const versionLabel = `v${log.version}${log.subVersion ? ` ${log.subVersion}` : ""}`;
+              compareSemver(releaseVersion, appVersion) === 0;
+            const versionLabel = `v${releaseVersion}`;
+            const publishedLabel = release.published_at
+              ? t("settings.updates.releasedOn").replace(
+                  "{date}",
+                  formatDateObj(
+                    new Date(release.published_at),
+                    dateFormat,
+                    timeFormat,
+                  ),
+                )
+              : "";
+            const notes = toChangelogItems(release.body);
 
             return (
               <div
-                key={`${log.version}-${log.subVersion || index}`}
+                key={release.tag_name}
                 className={cn(
                   "rounded-(--radius-card) bg-card px-4 py-4 border-[0.5px] border-border shadow-card",
                   isCurrent && "ring-foreground/20",
                 )}
               >
-                <div className="mb-3 flex items-center gap-2">
+                <div className="mb-3 flex flex-wrap items-center gap-2">
                   <span className="text-sm font-medium text-foreground">
                     {versionLabel}
                   </span>
@@ -124,21 +159,46 @@ const UpdateSettings: React.FC = () => {
                       {t("common.active")}
                     </StatusBadge>
                   )}
+                  {publishedLabel && (
+                    <span className="text-xs text-muted-foreground">
+                      {publishedLabel}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => openExternal(release.html_url)}
+                    className="ml-auto text-xs font-medium text-foreground hover:underline"
+                  >
+                    {t("settings.updates.viewRelease")}
+                  </button>
                 </div>
-                <ul className="space-y-1.5">
-                  {log.changelog.map((change, idx) => (
-                    <li
-                      key={idx}
-                      className="flex gap-2 text-sm text-muted-foreground"
-                    >
-                      <span className="text-muted-foreground/40">·</span>
-                      <span>{change}</span>
-                    </li>
-                  ))}
-                </ul>
+                {notes.length > 0 && (
+                  <ul className="space-y-1.5">
+                    {notes.map((note, idx) => (
+                      <li
+                        key={idx}
+                        className="flex gap-2 text-sm text-muted-foreground"
+                      >
+                        <span className="text-muted-foreground/40">·</span>
+                        <span>{note}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             );
           })}
+          {hasMore && (
+            <Button
+              variant="outline"
+              onClick={() =>
+                setVisibleCount((count) => count + PAGE_SIZE)
+              }
+              className="w-full"
+            >
+              {t("settings.updates.showMore")}
+            </Button>
+          )}
         </div>
       </SettingsSection>
     </SettingsPage>

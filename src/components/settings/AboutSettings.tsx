@@ -164,7 +164,7 @@ const AboutSettings: React.FC = () => {
         </p>
         <Button
           onClick={() =>
-            openExternal("https://github.com/Levynsk/hydra-achievement-manager")
+            openExternal("https://github.com/Nekomates/hydra-achievement-manager")
           }
         >
           <GithubIcon className="h-4 w-4" />
