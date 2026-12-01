@@ -6,7 +6,7 @@ import { TABS } from './constants';
 import { SteamSearchResult, Achievement, AchievementStatus, Timestamp, TimeFormat } from './types';
 import SearchContent from './components/SearchContent';
 import { UnlockMode } from './components/GlobalTimestampManager';
-import SettingsModal from './components/SettingsModal';
+import SettingsView from './components/SettingsView';
 import DirectorySelectionModal from './components/DirectorySelectionModal';
 import { useTheme } from './contexts/ThemeContext';
 import { useI18n } from './contexts/I18nContext';
@@ -18,8 +18,10 @@ import ExportPage from './pages/Export';
 import InitialWizard from './pages/InitialWizard';
 import { awardRetroAchievement, deleteRetroAchievementUnlock, unlockAchievements, reloadAchievements, getAchievementsForGameSource, getSteamLibraryInfo, getAchievementIniLastModified, loadSettings } from './tauri-api';
 import { Toaster } from '@/components/ui/sonner';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { toast } from 'sonner';
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { version as appVersion, versionDateTag as appVersionDateTag } from '../src-tauri/version.json';
 import {
   convertTimestampTimeFormat,
@@ -29,7 +31,7 @@ import {
   unixSecondsToTimestamp,
 } from './formatters';
 
-type View = 'main' | 'export';
+type View = 'main' | 'export' | 'settings';
 
 const MIN_SIDEBAR_WIDTH = 80;
 const MAX_SIDEBAR_WIDTH = 500;
@@ -46,11 +48,11 @@ interface UpdateEntry {
 
 const App: React.FC = () => {
   const [activeTabId, setActiveTabId] = useState<string>('jogos');
+  const [globalSearchQuery, setGlobalSearchQuery] = useState('');
   const [selectedGame, setSelectedGame] = useState<SteamSearchResult | null>(null);
   const [selectedGameSourcePath, setSelectedGameSourcePath] = useState<string | null>(null);
   const [achievementStatus, setAchievementStatus] = useState<Record<string, Record<string, AchievementStatus>>>({});
   const [currentView, setCurrentView] = useState<View>('main');
-  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [showWizard, setShowWizard] = useState<boolean>(true);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const { t } = useI18n();
@@ -160,6 +162,19 @@ const App: React.FC = () => {
   }, []);
 
   const { timeFormat, sidebarWidth, setSidebarWidth } = useTheme();
+  const [isWindowMaximized, setIsWindowMaximized] = useState(false);
+
+  useEffect(() => {
+    const appWindow = getCurrentWebviewWindow();
+    let unlisten: (() => void) | undefined;
+    appWindow.isMaximized().then(setIsWindowMaximized).catch(() => {});
+    appWindow.onResized(async () => {
+      try {
+        setIsWindowMaximized(await appWindow.isMaximized());
+      } catch {}
+    }).then((fn) => { unlisten = fn; }).catch(() => {});
+    return () => { unlisten?.(); };
+  }, []);
   const { games, closeDirectorySelection, selectDirectory, duplicateGames, openDirectorySelection, gameNames, manuallyUpdateGame, forceRefresh } = useMonitoredAchievements();
   const [isResizing, setIsResizing] = useState(false);
   const [isSourceSelectionOpen, setIsSourceSelectionOpen] = useState(false);
@@ -659,13 +674,15 @@ const App: React.FC = () => {
     const duplicate = duplicateGames.find(d => d.gameId === game.id.toString());
     const mergedGame = games.find(g => g.gameId === game.id.toString());
     const hasBothSources = (mergedGame as any)?.source === 'both';
-    const isSteamOnly = (mergedGame as any)?.source === 'steam';
     const singleLocalPath =
       mergedGame &&
       (mergedGame as any).directory &&
       (mergedGame as any).directory !== 'steam://'
         ? String((mergedGame as any).directory)
         : null;
+    const isSteamOnly =
+      (mergedGame as any)?.source === 'steam' ||
+      ((game as any).source === 'steam' && !singleLocalPath && !duplicate && !hasBothSources);
 
     if (duplicate || hasBothSources) {
       if (duplicate) {
@@ -791,7 +808,7 @@ const App: React.FC = () => {
 
   const handleSetActiveTab = (id: string) => {
     if (id === 'configuracoes') {
-      setIsSettingsModalOpen(true);
+      setCurrentView('settings');
       return;
     }
     if (id !== 'conquistas' && selectedGame) {
@@ -813,15 +830,16 @@ const App: React.FC = () => {
   const renderContent = () => {
     switch (activeTabId) {
       case 'jogos':
-        return <GamesContent onGameSelect={handleGameSelect} />;
+        return <GamesContent onGameSelect={handleGameSelect} searchQuery={globalSearchQuery} />;
       case 'biblioteca':
-        return <LibraryContent onGameSelect={handleGameSelect} />;
+        return <LibraryContent onGameSelect={handleGameSelect} searchQuery={globalSearchQuery} />;
       case 'pesquisar':
-        return <SearchContent onGameSelect={handleGameSelect} />;
+        return <SearchContent onGameSelect={handleGameSelect} searchQuery={globalSearchQuery} />;
       case 'conquistas':
         return <AchievementsContent
           key={`${selectedGame?.id ?? 'none'}:${selectedGameSourcePath ?? 'auto'}`}
           game={selectedGame}
+          searchQuery={globalSearchQuery}
           preferredSourcePath={selectedGameSourcePath}
           achievementStatus={achievementStatusForView}
           onAchievementToggle={handleAchievementToggle}
@@ -838,8 +856,12 @@ const App: React.FC = () => {
 
   const isLayoutManaged = ['jogos', 'biblioteca', 'pesquisar', 'conquistas'].includes(activeTabId);
 
+  const windowRoundingClass = !isWindowMaximized
+    ? 'rounded-xl border-[0.5px] border-border'
+    : '';
+
   if (isLoading) {
-    return <div className="w-screen h-screen bg-background" />;
+    return <div className={`fixed inset-0 bg-chrome ${windowRoundingClass}`} />;
   }
 
   if (showWizard) {
@@ -855,66 +877,72 @@ const App: React.FC = () => {
   }
 
   return (
-    <div className="w-screen h-screen overflow-hidden text-foreground flex flex-col">
-      <WindowResizeHandles />
-      <TitleBar />
-      <div
-        className="flex flex-1 overflow-hidden bg-background"
-        style={{
-          backgroundImage: 'var(--bg-gradient, none)',
-          backgroundAttachment: 'fixed',
-          backgroundSize: 'cover'
-        }}
-      >
-        {currentView === 'main' && (
-          <Sidebar
-            tabs={TABS}
-            activeTab={activeTabId}
-            setActiveTab={handleSetActiveTab}
-            isCollapsed={isSidebarCollapsed}
-            width={sidebarWidth}
-            onResizeStart={handleResizeStart}
-            onGameSelect={handleGameSelect}
-            selectedGameId={selectedGame?.id}
+    <TooltipProvider delay={250}>
+      <div className={`fixed inset-0 overflow-hidden bg-chrome text-foreground flex flex-col ${windowRoundingClass}`}>
+        <WindowResizeHandles />
+        <TitleBar
+          searchQuery={globalSearchQuery}
+          onSearchQueryChange={currentView === 'main' ? setGlobalSearchQuery : undefined}
+        />
+        {currentView === 'settings' ? (
+          <SettingsView
+            onClose={() => setCurrentView('main')}
+            onNotifyToast={(toastData) => {
+              if (toastData.type === 'success') {
+                toast.success(toastData.title, { description: toastData.message, duration: toastData.durationMs || 3000 });
+              } else {
+                toast(toastData.title, { description: toastData.message, duration: toastData.durationMs || 3000 });
+              }
+            }}
           />
-        )}
-        <main
-          className={`flex-1 transition-all duration-300 ${currentView === 'export' ? 'ml-0' : ''} ${currentView === 'export' || isLayoutManaged ? 'overflow-hidden' : 'overflow-y-auto'} ${activeTabId === 'jogos' ? 'no-scrollbar' : ''}`}
-          style={{ marginLeft: currentView === 'main' ? sidebarWidth : 0 }}
-        >
-          <div className={currentView === 'main' && isLayoutManaged ? 'h-full px-8 py-4' : (currentView === 'main' ? 'px-8 py-4' : 'h-full')}>
-            {currentView === 'export' && selectedGame ? (
-              <ExportPage
-                game={selectedGame}
-                onFinish={handleExportFinish}
+        ) : (
+          <div
+            className="flex flex-1 overflow-hidden bg-chrome"
+            style={{
+              backgroundImage: 'var(--bg-gradient, none)',
+              backgroundAttachment: 'fixed',
+              backgroundSize: 'cover'
+            }}
+          >
+            {currentView === 'main' && (
+              <Sidebar
+                tabs={TABS}
+                activeTab={activeTabId}
+                setActiveTab={handleSetActiveTab}
+                isCollapsed={isSidebarCollapsed}
+                width={sidebarWidth}
+                onResizeStart={handleResizeStart}
+                onGameSelect={handleGameSelect}
+                selectedGameId={selectedGame?.id}
               />
-            ) : (
-              renderContent()
             )}
+            <main
+              className={`flex-1 min-w-0 bg-panel transition-all duration-300 ${currentView === 'main' ? 'rounded-(--radius-panel) border-[0.5px] border-border mr-2 mb-2 mt-0' : 'ml-0'} ${currentView === 'export' || isLayoutManaged ? 'overflow-hidden' : 'overflow-y-auto'} ${activeTabId === 'jogos' ? 'no-scrollbar' : ''}`}
+            >
+              <div className={currentView === 'main' && isLayoutManaged ? 'h-full px-8 py-4' : (currentView === 'main' ? 'px-8 py-4' : 'h-full')}>
+                {currentView === 'export' && selectedGame ? (
+                  <ExportPage
+                    game={selectedGame}
+                    onFinish={handleExportFinish}
+                  />
+                ) : (
+                  renderContent()
+                )}
+              </div>
+            </main>
           </div>
-        </main>
-      </div>
+        )}
 
-      <DirectorySelectionModal
-        isOpen={isSourceSelectionOpen}
-        onClose={handleCloseSourceSelection}
-        onSelect={handleSourceSelection}
-        gameName={sourceSelectionGame?.name || selectedSourceDuplicate?.gameName || ''}
-        directories={sourceSelectionDirectories}
-      />
-      <SettingsModal
-        isOpen={isSettingsModalOpen}
-        onClose={() => setIsSettingsModalOpen(false)}
-        onNotifyToast={(toastData) => {
-          if (toastData.type === 'success') {
-            toast.success(toastData.title, { description: toastData.message, duration: toastData.durationMs || 3000 });
-          } else {
-            toast(toastData.title, { description: toastData.message, duration: toastData.durationMs || 3000 });
-          }
-        }}
-      />
-      <Toaster />
-    </div>
+        <DirectorySelectionModal
+          isOpen={isSourceSelectionOpen}
+          onClose={handleCloseSourceSelection}
+          onSelect={handleSourceSelection}
+          gameName={sourceSelectionGame?.name || selectedSourceDuplicate?.gameName || ''}
+          directories={sourceSelectionDirectories}
+        />
+        <Toaster />
+      </div>
+    </TooltipProvider>
   );
 };
 
