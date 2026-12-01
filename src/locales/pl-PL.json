@@ -5,7 +5,8 @@
     "operational": "Operacyjny",
     "developedWith": "Stworzone przy pomocy",
     "back": "Powrót",
-    "cancel": "Anuluj"
+    "cancel": "Anuluj",
+    "search": "Szukaj..."
   },
   "sidebar": {
     "games": "Gry",
@@ -31,7 +32,8 @@
     "unselectAll": "Odznacz wszystko"
   },
   "gamesPage": {
-    "completed": "UKOŃCZONE"
+    "completed": "UKOŃCZONE",
+    "platinum": "Platyna"
   },
   "searchPage": {
     "inputPlaceholder": "Szukaj gier na Steam...",
@@ -144,7 +146,8 @@
       "sizeLarge": "Duży",
       "sizeLargeDesc": "Większy tekst i obrazy dla lepszej widoczności.",
       "sidebarMarquee": "Przewijane tytuły gier",
-      "sidebarMarqueeDesc": "Jeśli nazwa gry jest zbyt długa, przewinie się, aby pokazać cały tekst."
+      "sidebarMarqueeDesc": "Jeśli nazwa gry jest zbyt długa, przewinie się, aby pokazać cały tekst.",
+      "retrowaveTheme": "Retrowave"
     },
     "paths": {
       "tab": "Ścieżki",
@@ -221,6 +224,10 @@
           "description": "Zarządzaj wieloma kontami Steam"
         }
       }
+    },
+    "monitored": {
+      "customDirectoriesTitle": "Niestandardowe katalogi",
+      "customDirectoriesDesc": "Dodaj niestandardowe foldery i skonfiguruj presety wykrywania dla swoich gier."
     }
   }
 }

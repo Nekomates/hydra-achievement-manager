@@ -5,7 +5,8 @@
     "operational": "Operativo",
     "developedWith": "Sviluppato con",
     "back": "Indietro",
-    "cancel": "Annulla"
+    "cancel": "Annulla",
+    "search": "Cerca..."
   },
   "sidebar": {
     "games": "Giochi",
@@ -32,7 +33,8 @@
     "noDescription": "Nessuna descrizione disponibile"
   },
   "gamesPage": {
-    "completed": "COMPLETATO"
+    "completed": "COMPLETATO",
+    "platinum": "Platino"
   },
   "searchPage": {
     "inputPlaceholder": "Cerca giochi su Steam...",
@@ -145,7 +147,8 @@
       "sizeLarge": "Grande",
       "sizeLargeDesc": "Testo e immagini più grandi per migliore visibilità.",
       "sidebarMarquee": "Titoli dei giochi scorrevoli",
-      "sidebarMarqueeDesc": "Se il nome di un gioco è troppo lungo, scorrerà per mostrare il testo completo."
+      "sidebarMarqueeDesc": "Se il nome di un gioco è troppo lungo, scorrerà per mostrare il testo completo.",
+      "retrowaveTheme": "Retrowave"
     },
     "paths": {
       "tab": "Percorsi",
@@ -222,6 +225,10 @@
           "description": "Gestisci più account Steam"
         }
       }
+    },
+    "monitored": {
+      "customDirectoriesTitle": "Cartelle personalizzate",
+      "customDirectoriesDesc": "Aggiungi cartelle personalizzate e configura i preset di rilevamento per i tuoi giochi."
     }
   }
 }

@@ -5,7 +5,8 @@
     "operational": "Работоспособен",
     "developedWith": "Разработано с",
     "back": "Назад",
-    "cancel": "Отмена"
+    "cancel": "Отмена",
+    "search": "Поиск..."
   },
   "sidebar": {
     "games": "Игры",
@@ -32,7 +33,8 @@
     "noDescription": "Описание отсутствует"
   },
   "gamesPage": {
-    "completed": "ЗАВЕРШЕНО"
+    "completed": "ЗАВЕРШЕНО",
+    "platinum": "Платина"
   },
   "searchPage": {
     "inputPlaceholder": "Поиск игр в Steam...",
@@ -145,7 +147,8 @@
       "sizeLarge": "Большой",
       "sizeLargeDesc": "Больше текста и изображений для лучшей видимости.",
       "sidebarMarquee": "Прокручиваемые названия игр",
-      "sidebarMarqueeDesc": "Если название игры слишком длинное, оно будет прокручиваться, чтобы показать весь текст."
+      "sidebarMarqueeDesc": "Если название игры слишком длинное, оно будет прокручиваться, чтобы показать весь текст.",
+      "retrowaveTheme": "Retrowave"
     },
     "paths": {
       "tab": "Пути",
@@ -222,6 +225,10 @@
           "description": "Управлять несколькими аккаунтами Steam"
         }
       }
+    },
+    "monitored": {
+      "customDirectoriesTitle": "Пользовательские каталоги",
+      "customDirectoriesDesc": "Добавьте пользовательские папки и настройте пресеты обнаружения для ваших игр."
     }
   }
 }

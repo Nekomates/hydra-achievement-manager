@@ -5,7 +5,8 @@
     "operational": "Працездатний",
     "developedWith": "Розроблено з",
     "back": "Назад",
-    "cancel": "Скасувати"
+    "cancel": "Скасувати",
+    "search": "Пошук..."
   },
   "sidebar": {
     "games": "Ігри",
@@ -31,7 +32,8 @@
     "unselectAll": "Скасувати вибір"
   },
   "gamesPage": {
-    "completed": "ЗАВЕРШЕНО"
+    "completed": "ЗАВЕРШЕНО",
+    "platinum": "Платина"
   },
   "searchPage": {
     "inputPlaceholder": "Шукати ігри в Steam...",
@@ -144,7 +146,8 @@
       "sizeLarge": "Великий",
       "sizeLargeDesc": "Більший текст і зображення для кращої видимості.",
       "sidebarMarquee": "Рухомі назви ігор",
-      "sidebarMarqueeDesc": "Якщо назва гри занадто довга, вона прокрутиться, щоб показати весь текст."
+      "sidebarMarqueeDesc": "Якщо назва гри занадто довга, вона прокрутиться, щоб показати весь текст.",
+      "retrowaveTheme": "Retrowave"
     },
     "paths": {
       "tab": "Шляхи",
@@ -221,6 +224,10 @@
           "description": "Керувати кількома акаунтами Steam"
         }
       }
+    },
+    "monitored": {
+      "customDirectoriesTitle": "Користувацькі каталоги",
+      "customDirectoriesDesc": "Додайте власні папки та налаштуйте пресети виявлення для ваших ігор."
     }
   }
 }

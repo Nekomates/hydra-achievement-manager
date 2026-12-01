@@ -9,7 +9,8 @@
     "view": "Ver",
     "active": "Activo",
     "close": "Cerrar",
-    "achievements": "Logros"
+    "achievements": "Logros",
+    "search": "Buscar..."
   },
   "sidebar": {
     "games": "Juegos",
@@ -36,7 +37,8 @@
     "noDescription": "Sin descripción disponible"
   },
   "gamesPage": {
-    "completed": "COMPLETADO"
+    "completed": "COMPLETADO",
+    "platinum": "Platino"
   },
   "searchPage": {
     "inputPlaceholder": "Buscar juegos en Steam...",
@@ -166,7 +168,9 @@
       "title": "Directorios monitoreados",
       "description": "La aplicación escanea estas carpetas en busca de logros de juegos. Añade aquí tu biblioteca de Steam o carpetas compatdata.",
       "addDirectory": "Añadir nuevo directorio",
-      "noDirectories": "No se están monitoreando directorios actualmente."
+      "noDirectories": "No se están monitoreando directorios actualmente.",
+      "customDirectoriesTitle": "Directorios personalizados",
+      "customDirectoriesDesc": "Agrega carpetas personalizadas y configura los ajustes preestablecidos de detección de tus juegos."
     },
     "appearance": {
       "tab": "Apariencia",
@@ -195,7 +199,8 @@
       "viewMode": "Modo de vista de juegos",
       "viewModeDesc": "Elige entre vista de cuadrícula o lista para tu biblioteca.",
       "grid": "Cuadrícula",
-      "list": "Lista"
+      "list": "Lista",
+      "retrowaveTheme": "Retrowave"
     },
     "paths": {
       "tab": "Rutas",

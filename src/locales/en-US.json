@@ -9,7 +9,8 @@
     "view": "View",
     "active": "Active",
     "close": "Close",
-    "achievements": "Achievements"
+    "achievements": "Achievements",
+    "search": "Search..."
   },
   "sidebar": {
     "games": "Games",
@@ -35,10 +36,16 @@
     "selectAll": "Select all",
     "unselectAll": "Unselect all",
     "noDescription": "No description available",
-    "hiddenAchievement": "Hidden Achievement"
+    "hiddenAchievement": "Hidden Achievement",
+    "filterAll": "All",
+    "filterUnlocked": "Unlocked",
+    "filterLocked": "Locked",
+    "clickToUnlock": "Click to unlock",
+    "hiddenBadge": "Hidden"
   },
   "gamesPage": {
-    "completed": "COMPLETED"
+    "completed": "COMPLETED",
+    "platinum": "Platinum"
   },
   "libraryPage": {
     "title": "Steam Library",
@@ -102,7 +109,8 @@
     "initializing": "Initializing export engine...",
     "fetchingData": "Fetching achievement metadata...",
     "writingFile": "Updating local achievement file...",
-    "finalizing": "Finalizing data synchronization..."
+    "finalizing": "Finalizing data synchronization...",
+    "openFolder": "Open folder"
   },
   "unlockModal": {
     "title": "Select unlock directory",
@@ -120,6 +128,10 @@
     "unlockHere": "Unlock here",
     "existingAchievements": "{count} existing achievements",
     "lastModified": "Last modified: {date}",
+    "detectedPaths": "Detected for this game",
+    "otherPaths": "Other locations",
+    "filterPaths": "Filter folders...",
+    "selectDestination": "Select a destination",
     "newTotal": "New total: {count} achievements",
     "noPathsFound": "No monitored paths found for this game. Configure directories in Settings → Paths.",
     "globalPaths": "Global Paths",
@@ -368,8 +380,8 @@
       "globalTab": "Global",
       "hydraLauncherTab": "Hydra Launcher",
       "steamLabel": "Steam",
-      "defaultBadge": "DEFAULT",
-      "gameBadge": "GAME",
+      "defaultBadge": "Default",
+      "gameBadge": "Game",
       "gamesLabel": "games",
       "pathsLabel": "paths",
       "noHydraPrefixes": "No Hydra Launcher game prefixes found",
@@ -381,7 +393,9 @@
       "winePrefixDescription": "Set the Wine/Proton prefix root (without /drive_c). The app uses this path to resolve default achievement directories.",
       "winePrefixPlaceholder": "/home/user/Games/Heroic/Prefixes/default",
       "savePrefix": "Save prefix",
-      "savingPrefix": "Saving..."
+      "savingPrefix": "Saving...",
+      "customDirectoriesTitle": "Custom directories",
+      "customDirectoriesDesc": "Add custom folders and configure detection presets for your games."
     },
     "backup": {
       "tab": "Backup",
@@ -464,11 +478,6 @@
       "viewModeDesc": "Choose between grid or list view for your library.",
       "grid": "Grid",
       "list": "List",
-      "titleBarMode": "Window titlebar",
-      "titleBarModeDesc": "Choose whether Project HAM uses its custom titlebar, hides it for compositors such as Hyprland/Niri, or delegates the frame to the operating system.",
-      "titleBarHidden": "Hidden",
-      "titleBarCustom": "Custom",
-      "titleBarNative": "Native",
       "hideHiddenAchievements": "Hide Hidden Achievements",
       "hideHiddenAchievementsDesc": "When enabled, achievements flagged as hidden show a \"Hidden Achievement\" overlay until they are unlocked."
     },

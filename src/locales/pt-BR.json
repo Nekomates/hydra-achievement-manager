@@ -9,7 +9,8 @@
     "view": "Visualizar",
     "active": "Ativo",
     "close": "Fechar",
-    "achievements": "Conquistas"
+    "achievements": "Conquistas",
+    "search": "Buscar..."
   },
   "sidebar": {
     "games": "Jogos",
@@ -35,10 +36,16 @@
     "selectAll": "Selecionar Todos",
     "unselectAll": "Desselecionar Todos",
     "noDescription": "Sem descrição disponível",
-    "hiddenAchievement": "Conquista Oculta"
+    "hiddenAchievement": "Conquista Oculta",
+    "filterAll": "Todas",
+    "filterUnlocked": "Desbloqueadas",
+    "filterLocked": "Bloqueadas",
+    "clickToUnlock": "Clique para desbloquear",
+    "hiddenBadge": "Oculta"
   },
   "gamesPage": {
-    "completed": "PLATINADO"
+    "completed": "PLATINADO",
+    "platinum": "Platina"
   },
   "libraryPage": {
     "title": "Biblioteca Steam",
@@ -102,7 +109,8 @@
     "initializing": "Inicializando motor de exportação...",
     "fetchingData": "Buscando metadados das conquistas...",
     "writingFile": "Atualizando arquivo de conquistas local...",
-    "finalizing": "Finalizando sincronização de dados..."
+    "finalizing": "Finalizando sincronização de dados...",
+    "openFolder": "Abrir pasta"
   },
   "unlockModal": {
     "title": "Selecionar Diretório de Desbloqueio",
@@ -120,6 +128,10 @@
     "unlockHere": "Desbloquear Aqui",
     "existingAchievements": "{count} conquistas existentes",
     "lastModified": "Última modificação: {date}",
+    "detectedPaths": "Detectados para este jogo",
+    "otherPaths": "Outros caminhos",
+    "filterPaths": "Filtrar pastas...",
+    "selectDestination": "Selecione um destino",
     "newTotal": "Novo total: {count} conquistas",
     "noPathsFound": "Nenhum caminho monitorado encontrado para este jogo. Configure diretórios em Configurações → Caminhos.",
     "globalPaths": "Caminhos Globais",
@@ -368,8 +380,8 @@
       "globalTab": "Global",
       "hydraLauncherTab": "Hydra Launcher",
       "steamLabel": "Steam",
-      "defaultBadge": "PADRÃO",
-      "gameBadge": "JOGO",
+      "defaultBadge": "Padrão",
+      "gameBadge": "Jogo",
       "gamesLabel": "jogos",
       "pathsLabel": "caminhos",
       "noHydraPrefixes": "Nenhum prefixo de jogo do Hydra Launcher encontrado",
@@ -381,7 +393,9 @@
       "winePrefixDescription": "Defina a raiz do prefixo Wine/Proton (sem /drive_c). O app usa esse caminho para resolver os diretórios padrão de conquistas.",
       "winePrefixPlaceholder": "/home/usuario/Games/Heroic/Prefixes/default",
       "savePrefix": "Salvar prefixo",
-      "savingPrefix": "Salvando..."
+      "savingPrefix": "Salvando...",
+      "customDirectoriesTitle": "Diretórios personalizados",
+      "customDirectoriesDesc": "Adicione pastas personalizadas e configure os presets de detecção dos seus jogos."
     },
     "backup": {
       "tab": "Backup",
@@ -463,13 +477,9 @@
       "viewModeDesc": "Escolha entre visualização em Grade ou Lista para sua biblioteca.",
       "grid": "Grade",
       "list": "Lista",
-      "titleBarMode": "Barra de título da janela",
-      "titleBarModeDesc": "Escolha se o Project HAM usa a barra customizada, esconde a barra para compositores como Hyprland/Niri, ou usa a moldura nativa do sistema.",
-      "titleBarHidden": "Escondida",
-      "titleBarCustom": "Customizada",
-      "titleBarNative": "Nativa",
       "hideHiddenAchievements": "Ocultar Conquistas Escondidas",
-      "hideHiddenAchievementsDesc": "Quando ativado, conquistas marcadas como escondidas aparecem com o overlay \"Hidden Achievement\" até serem desbloqueadas."
+      "hideHiddenAchievementsDesc": "Quando ativado, conquistas marcadas como escondidas aparecem com o overlay \"Hidden Achievement\" até serem desbloqueadas.",
+      "retrowaveTheme": "Retrowave"
     },
     "paths": {
       "tab": "Caminhos",

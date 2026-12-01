@@ -5,7 +5,8 @@
     "operational": "稼働中",
     "developedWith": "で開発",
     "back": "戻る",
-    "cancel": "キャンセル"
+    "cancel": "キャンセル",
+    "search": "検索..."
   },
   "sidebar": {
     "games": "ゲーム",
@@ -31,7 +32,8 @@
     "unselectAll": "選択解除"
   },
   "gamesPage": {
-    "completed": "完了"
+    "completed": "完了",
+    "platinum": "プラチナ"
   },
   "searchPage": {
     "inputPlaceholder": "Steamでゲームを検索...",
@@ -144,7 +146,8 @@
       "sizeLarge": "大",
       "sizeLargeDesc": "視認性向上のための大きなテキストと画像。",
       "sidebarMarquee": "ゲームタイトルのマーキー表示",
-      "sidebarMarqueeDesc": "ゲーム名が長すぎる場合、テキストを表示するためにスクロールします。"
+      "sidebarMarqueeDesc": "ゲーム名が長すぎる場合、テキストを表示するためにスクロールします。",
+      "retrowaveTheme": "Retrowave"
     },
     "paths": {
       "tab": "パス",
@@ -221,6 +224,10 @@
           "description": "複数の Steam アカウントを管理"
         }
       }
+    },
+    "monitored": {
+      "customDirectoriesTitle": "カスタムディレクトリ",
+      "customDirectoriesDesc": "カスタムフォルダを追加して、ゲームの検出プリセットを設定します。"
     }
   }
 }

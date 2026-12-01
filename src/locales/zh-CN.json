@@ -5,7 +5,8 @@
     "operational": "运行中",
     "developedWith": "使用",
     "back": "返回",
-    "cancel": "取消"
+    "cancel": "取消",
+    "search": "搜索..."
   },
   "sidebar": {
     "games": "游戏",
@@ -31,7 +32,8 @@
     "unselectAll": "取消全选"
   },
   "gamesPage": {
-    "completed": "已完成"
+    "completed": "已完成",
+    "platinum": "白金"
   },
   "searchPage": {
     "inputPlaceholder": "在 Steam 上搜索游戏...",
@@ -144,7 +146,8 @@
       "sizeLarge": "大",
       "sizeLargeDesc": "更大的文本和图像以提高可见性。",
       "sidebarMarquee": "滚动的游戏标题",
-      "sidebarMarqueeDesc": "如果游戏名称过长，它将滚动以显示完整文本。"
+      "sidebarMarqueeDesc": "如果游戏名称过长，它将滚动以显示完整文本。",
+      "retrowaveTheme": "Retrowave"
     },
     "paths": {
       "tab": "路径",
@@ -221,6 +224,10 @@
           "description": "管理多个 Steam 账户"
         }
       }
+    },
+    "monitored": {
+      "customDirectoriesTitle": "自定义目录",
+      "customDirectoriesDesc": "添加自定义文件夹并为您的游戏配置检测预设。"
     }
   }
 }
