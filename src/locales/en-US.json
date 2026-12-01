@@ -168,7 +168,15 @@
       "steamApi": "Steam API",
       "hydraApi": "Hydra API",
       "steamDescription": "Requires a personal Steam API key. Offers official data and higher reliability.",
-      "hydraDescription": "No API key required. An alternative community-maintained data source.",
+      "hydraDescription": "Requires an active Hydra Launcher session. Automatically uses your Hydra access token.",
+      "hydraKeyTitle": "Hydra API Token",
+      "hydraKeyDescription": "Automatically detected from the Hydra Launcher installed on this device.",
+      "hydraKeyDetected": "Key detected",
+      "hydraKeyNotDetected": "Not detected",
+      "hydraKeyHelp": "Open and sign in to Hydra Launcher to detect the key automatically.",
+      "recheck": "Re-check",
+      "steamKeyValid": "Valid key",
+      "steamKeyMissing": "Key required",
       "apiKeyLabel": "Steam API Key",
       "apiKeyPlaceholder": "Paste your API key here",
       "apiKeyInvalidLength": "The API key must be 32 characters long.",
@@ -515,7 +523,12 @@
       "syncing": "Syncing...",
       "checkStatus": "Check status",
       "systemUpToDate": "System up to date",
-      "updateAvailable": "Update available"
+      "updateAvailable": "Update available",
+      "viewRelease": "View release",
+      "releasedOn": "Released {date}",
+      "fetchFailed": "Could not load the latest releases.",
+      "noReleases": "No releases found yet.",
+      "showMore": "Show more"
     },
     "about": {
       "tab": "About",
@@ -554,6 +567,15 @@
     "winePrefixTitle": "Wine/Proton Prefix",
     "goBack": "Back",
     "continue": "Continue",
-    "completeSetup": "Finish Setup"
+    "completeSetup": "Finish Setup",
+    "apiKeyRequiredHint": "To continue, a Hydra Launcher key must be detected or a valid 32-character Steam API key must be provided.",
+    "highlights": {
+      "unifiedTitle": "All in one place",
+      "unifiedDesc": "Track and manage achievements across Hydra, Steam, and RetroAchievements.",
+      "backupTitle": "Backup & Export",
+      "backupDesc": "Export complete achievement packs and safeguard your progress with local backups.",
+      "privacyTitle": "Local Privacy",
+      "privacyDesc": "Your keys and preferences stay stored securely on your own device."
+    }
   }
 }

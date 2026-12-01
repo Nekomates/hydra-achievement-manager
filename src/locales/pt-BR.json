@@ -168,7 +168,15 @@
       "steamApi": "Steam API",
       "hydraApi": "Hydra API",
       "steamDescription": "Requer uma chave de API pessoal da Steam. Oferece dados oficiais e maior confiabilidade.",
-      "hydraDescription": "Não requer chave de API. Uma fonte de dados alternativa mantida pela comunidade.",
+      "hydraDescription": "Requer sessão ativa no Hydra Launcher. Usa automaticamente o token de acesso do Hydra.",
+      "hydraKeyTitle": "Token da API Hydra",
+      "hydraKeyDescription": "Detectado automaticamente a partir do Hydra Launcher instalado neste dispositivo.",
+      "hydraKeyDetected": "Chave detectada",
+      "hydraKeyNotDetected": "Não detectada",
+      "hydraKeyHelp": "Abra e faça login no Hydra Launcher para detectar a chave automaticamente.",
+      "recheck": "Verificar",
+      "steamKeyValid": "Chave válida",
+      "steamKeyMissing": "Chave necessária",
       "apiKeyLabel": "Chave da API Steam",
       "apiKeyPlaceholder": "Cole sua chave de API aqui",
       "apiKeyInvalidLength": "A chave da API deve ter 32 caracteres.",
@@ -515,7 +523,12 @@
       "syncing": "Sincronizando...",
       "checkStatus": "Verificar Status",
       "systemUpToDate": "Sistema atualizado",
-      "updateAvailable": "Atualização disponível"
+      "updateAvailable": "Atualização disponível",
+      "viewRelease": "Ver release",
+      "releasedOn": "Lançada em {date}",
+      "fetchFailed": "Não foi possível carregar os últimos releases.",
+      "noReleases": "Nenhum release encontrado ainda.",
+      "showMore": "Mostrar mais"
     },
     "about": {
       "tab": "Sobre",
@@ -554,6 +567,15 @@
     "winePrefixTitle": "Prefixo Wine/Proton",
     "goBack": "Voltar",
     "continue": "Continuar",
-    "completeSetup": "Concluir Configuração"
+    "completeSetup": "Concluir Configuração",
+    "apiKeyRequiredHint": "Para continuar, é necessário detectar uma chave do Hydra Launcher ou informar uma chave válida da Steam API (32 caracteres).",
+    "highlights": {
+      "unifiedTitle": "Tudo em um só lugar",
+      "unifiedDesc": "Acompanhe e gerencie conquistas do Hydra, Steam e RetroAchievements.",
+      "backupTitle": "Backup e Exportação",
+      "backupDesc": "Exporte pacotes completos e proteja seu progresso com backups locais.",
+      "privacyTitle": "Privacidade Local",
+      "privacyDesc": "Suas chaves e preferências ficam armazenadas com segurança no dispositivo."
+    }
   }
 }
