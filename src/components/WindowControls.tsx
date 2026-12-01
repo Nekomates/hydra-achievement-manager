@@ -40,7 +40,9 @@ const WindowControls: React.FC = () => {
   };
 
   const btnClass =
-    "h-full px-5 text-sidebar-foreground hover:text-sidebar-primary-foreground hover:bg-sidebar-accent transition-all duration-300 flex items-center justify-center";
+    "h-10 w-12 flex items-center justify-center text-sidebar-foreground hover:text-sidebar-primary-foreground hover:bg-sidebar-accent transition-colors duration-100";
+
+  const iconStyle = { fontSize: '14px' } as const;
 
   return (
     <div
@@ -52,7 +54,7 @@ const WindowControls: React.FC = () => {
         className={btnClass}
         aria-label="Minimize"
       >
-        <MinimizeIcon className="text-base" />
+        <MinimizeIcon className="shrink-0" style={iconStyle} />
       </button>
       <button
         onClick={handleMaximize}
@@ -60,17 +62,17 @@ const WindowControls: React.FC = () => {
         aria-label={isMaximized ? "Restore" : "Maximize"}
       >
         {isMaximized ? (
-          <RestoreIcon className="text-sm" />
+          <RestoreIcon className="shrink-0" style={iconStyle} />
         ) : (
-          <MaximizeIcon className="text-sm" />
+          <MaximizeIcon className="shrink-0" style={iconStyle} />
         )}
       </button>
       <button
         onClick={handleClose}
-        className={`${btnClass} hover:bg-red-500 hover:text-white transition-colors`}
+        className={`${btnClass} hover:bg-red-600 hover:text-white`}
         aria-label="Close"
       >
-        <CloseIcon className="text-base" />
+        <CloseIcon className="shrink-0" style={iconStyle} />
       </button>
     </div>
   );

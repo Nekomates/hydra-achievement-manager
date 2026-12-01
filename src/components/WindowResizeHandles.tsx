@@ -1,13 +1,10 @@
 import React from "react";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import type { ResizeDirection } from "@tauri-apps/api/window";
-import { useTheme } from "../contexts/ThemeContext";
 
 const appWindow = getCurrentWebviewWindow();
 
 const WindowResizeHandles: React.FC = () => {
-  const { titleBarMode } = useTheme();
-
   const startResize = (direction: ResizeDirection) => (event: React.MouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
@@ -15,8 +12,6 @@ const WindowResizeHandles: React.FC = () => {
       console.error("Failed to start window resize:", error);
     });
   };
-
-  if (titleBarMode === "native") return null;
 
   return (
     <div className="pointer-events-none fixed inset-0 z-[9999]">
