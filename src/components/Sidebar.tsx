@@ -4,7 +4,7 @@ import { SETTINGS_TAB } from '../constants';
 import { useI18n } from '../contexts/I18nContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useMonitoredAchievements } from '../contexts/MonitoredAchievementsContext';
-import { SteamBrandIcon, WarningIcon, SettingsIcon } from './Icons';
+import { SteamBrandIcon, HydraIcon, RetroAchievementsIcon, WarningIcon, SettingsIcon } from './Icons';
 import { getHydraConnectionProfile, getSteamConnectionProfile, getRetroAchievementsConnectionProfile } from '../tauri-api';
 import { getSteamLogoFallbackUrls, getSteamLogoUrl } from '@/lib/steam-assets';
 import { Button } from '@/components/ui/button';
@@ -250,34 +250,39 @@ const Sidebar: React.FC<SidebarProps> = ({
                     <div className="flex-grow min-w-0 flex flex-col items-start justify-center">
                       {sidebarMarquee ? (
                         <div className="relative w-full overflow-hidden h-[1.2em]">
-                          <p className={`truncate group-hover:opacity-0 transition-opacity duration-150 text-left flex items-center gap-1.5 ${gameNameClasses}`}>
-                            {isSteamSource && <SteamBrandIcon className="w-3.5 h-3.5 shrink-0 opacity-60" />}
-                            <span className="truncate">{game.name}</span>
+                          <p className={`truncate group-hover:opacity-0 transition-opacity duration-150 text-left ${gameNameClasses}`}>
+                            {game.name}
                           </p>
                           <div className="marquee-container absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-150 text-left">
                             <div className="marquee-inner flex items-center gap-1.5">
-                              <span className={`marquee-content text-left flex items-center gap-1.5 ${gameNameClasses}`}>
-                                {isSteamSource && <SteamBrandIcon className="w-3.5 h-3.5 shrink-0 opacity-60" />}
-                                <span>{game.name}</span>
+                              <span className={`marquee-content text-left ${gameNameClasses}`}>
+                                {game.name}
                               </span>
-                              <span aria-hidden="true" className={`marquee-content text-left flex items-center gap-1.5 ${gameNameClasses}`}>
-                                {isSteamSource && <SteamBrandIcon className="w-3.5 h-3.5 shrink-0 opacity-60" />}
-                                <span>{game.name}</span>
+                              <span aria-hidden="true" className={`marquee-content text-left ${gameNameClasses}`}>
+                                {game.name}
                               </span>
                             </div>
                           </div>
                         </div>
                       ) : (
-                        <p className={`truncate w-full text-left flex items-center gap-1.5 ${gameNameClasses}`}>
-                          {isSteamSource && <SteamBrandIcon className="w-3.5 h-3.5 shrink-0 opacity-60" />}
-                          <span className="truncate">{game.name}</span>
+                        <p className={`truncate w-full text-left ${gameNameClasses}`}>
+                          {game.name}
                         </p>
                       )}
-                      <p className={`${gameItemStyle.count} font-medium transition-colors duration-300 ${isActive ? 'text-sidebar-accent-foreground' : 'text-sidebar-foreground'} ${isActive
+                      <p className={`${gameItemStyle.count} font-medium flex items-center gap-1.5 transition-colors duration-300 ${isActive ? 'text-sidebar-accent-foreground' : 'text-sidebar-foreground'} ${isActive
                         ? ''
                         : 'opacity-60 group-hover:opacity-100'
                         }`}>
-                        {game.achievementsCurrent}/{game.achievementsTotalFromAPI ?? game.achievementsTotal}
+                        {(game.source === 'steam' || game.source === 'both') && (
+                          <SteamBrandIcon className="w-3 h-3 shrink-0" />
+                        )}
+                        {(game.source === 'hydra' || game.source === 'both' || !game.source) && (
+                          <HydraIcon className="w-3 h-3 shrink-0" />
+                        )}
+                        {game.source === 'retroachievements' && (
+                          <RetroAchievementsIcon className="w-3 h-3 shrink-0" />
+                        )}
+                        <span>{game.achievementsCurrent}/{game.achievementsTotalFromAPI ?? game.achievementsTotal}</span>
                       </p>
                     </div>
                   )}
