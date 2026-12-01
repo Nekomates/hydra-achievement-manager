@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, UnlistenFn } from "@tauri-apps/api/event";
-import { open as openExternalUrl } from "@tauri-apps/plugin-shell";
+import { openUrl as openExternalUrl } from "@tauri-apps/plugin-opener";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import {
   RetroAchievementData,
@@ -279,10 +279,12 @@ export const getGameAchievementsFallback = async (
       const settings = await loadSettings().catch(() => null);
       const hydraLanguage = mapUiLanguageToHydraLanguage(settings?.language);
       const hydraUrl = `https://hydra-api-us-east-1.losbroxas.org/games/steam/${game_id}/achievements?language=${hydraLanguage}`;
+      const hydraToken = await getHydraAccessToken().catch(() => null);
 
     try {
       const response = await tauriFetch(hydraUrl, {
         method: "GET",
+        headers: hydraToken ? { Authorization: `Bearer ${hydraToken}` } : undefined,
       });
 
       if (response.ok) {
@@ -516,6 +518,9 @@ export interface HydraConnectionProfile {
 
 export const getHydraConnectionProfile = () =>
   invoke<HydraConnectionProfile | null>("get_hydra_connection_profile");
+
+export const getHydraAccessToken = () =>
+  invoke<string | null>("get_hydra_access_token").catch(() => null);
 
 export const getHydraDbPath = () =>
   invoke<string>("get_hydra_db_path");

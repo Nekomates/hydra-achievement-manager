@@ -2,7 +2,6 @@ import { ReactNode } from 'react';
 
 export type ApiSource = 'steam' | 'hydra' | 'retroachievements';
 export type SteamAchievementSource = 'steamworks' | 'steamapi';
-export type TitleBarMode = 'hidden' | 'custom' | 'native';
 
 export type SidebarGameScale = 'sm' | 'md' | 'lg';
 
