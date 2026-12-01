@@ -1,12 +1,20 @@
-import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
-import { SearchIcon, PlatinumIcon, SteamBrandIcon, RetroAchievementsIcon } from './Icons';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import { SteamBrandIcon, RetroAchievementsIcon } from './Icons';
+import { GameCard } from './GameCard';
 import { SteamSearchResult } from '../types';
 import { useI18n } from '../contexts/I18nContext';
-import { Input } from '@/components/ui/input';
 import { Loader2 } from 'lucide-react';
 import { getSteamHeaderUrl } from '@/lib/steam-assets';
 import { searchRetroAchievementsGames, searchSteamGames } from '../tauri-api';
 import { getRetroAchievementsGameImage } from '@/lib/retro-achievements-assets';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Badge } from '@/components/ui/badge';
+import {
+  TitleBarFilterMenu,
+  FilterSection,
+  FilterCheckboxItem,
+  FilterRadioItem,
+} from '@/components/TitleBarFilterMenu';
 
 type SearchProvider = 'all' | 'steam' | 'retroachievements';
 
@@ -26,97 +34,36 @@ const platformFilters = [
   'Atari', 'TurboGrafx-16', 'Neo Geo', 'Arcade', 'MSX',
 ] as const;
 
-const FilterSection: React.FC<{
-  label: string;
-  defaultOpen?: boolean;
-  children: React.ReactNode;
-}> = ({ label, defaultOpen = false, children }) => {
-  const [open, setOpen] = useState(defaultOpen);
-
-  return (
-    <div>
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
-      >
-        {label}
-        <svg
-          className={`w-3 h-3 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
-          viewBox="0 0 12 12"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <path d="M3 4.5L6 7.5L9 4.5" />
-        </svg>
-      </button>
-      {open && <div className="pb-1">{children}</div>}
-    </div>
-  );
-};
-
-const CheckboxItem: React.FC<{
-  label: string;
-  checked: boolean;
-  onChange: () => void;
-  count?: number;
-}> = ({ label, checked, onChange, count }) => (
-  <label className="flex items-center gap-2.5 px-2 py-1 rounded-md cursor-pointer text-sm transition-colors hover:bg-accent text-foreground">
-    <span className={`flex items-center justify-center size-4 rounded flex-shrink-0 transition-colors ${checked ? 'bg-primary border-primary' : 'border border-border bg-background'}`}>
-      {checked && (
-        <svg className="size-3 text-primary-foreground" viewBox="0 0 16 16" fill="currentColor">
-          <path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.75.75 0 0 1 1.06-1.06L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z" />
-        </svg>
-      )}
-    </span>
-    <span className="font-medium truncate flex-1">{label}</span>
-    {count !== undefined && count > 0 && (
-      <span className="text-[10px] text-muted-foreground tabular-nums">{count}</span>
-    )}
-    <input type="checkbox" checked={checked} onChange={onChange} className="sr-only" />
-  </label>
-);
-
 const SearchGameCard: React.FC<{ game: SteamSearchResult; onClick: () => void }> = ({ game, onClick }) => {
+  const { t } = useI18n();
   const isRetro = game.source === 'retroachievements';
   const imageUrl = isRetro ? getRetroAchievementsGameImage(game) : getSteamHeaderUrl(game.id);
+  const sourceLabel = isRetro ? 'RetroAchievements' : 'Steam';
+  const SourceIcon = isRetro ? RetroAchievementsIcon : SteamBrandIcon;
 
   return (
-    <div
+    <GameCard
+      title={game.name}
+      imageUrl={imageUrl}
+      steamLogoId={!isRetro ? game.id : undefined}
+      sourceIcon={<SourceIcon className="h-3.5 w-3.5" />}
+      sourceLabel={sourceLabel}
+      consoleName={game.consoleName}
+      totalOnlyMode
+      achievementsTotal={game.achievementsTotal ?? 0}
+      achievementsTooltip={`${game.achievementsTotal ?? 0} ${t('common.achievements').toLowerCase()}`}
       onClick={onClick}
-      className="group relative aspect-[16/9] rounded-md overflow-hidden shadow-2xl cursor-pointer transition-all duration-300 border bg-card bg-cover bg-center hover:border-foreground/30"
-      style={{ backgroundImage: `url(${imageUrl})` }}
-    >
-      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent"></div>
-      <div className="relative flex flex-col justify-end h-full p-4 text-white">
-        <div className="flex items-center justify-between mb-2 gap-3 min-w-0">
-          <h3 className="font-semibold text-sm truncate min-w-0 leading-tight drop-shadow-md">
-            {game.name}
-          </h3>
-          <div className="flex items-center gap-1.5 text-[10px] font-medium text-gray-200 flex-shrink-0 drop-shadow-md">
-            {isRetro ? <RetroAchievementsIcon className="text-[11px] opacity-70" /> : null}
-            <PlatinumIcon className="text-[11px] opacity-50" />
-            <span>{game.achievementsTotal}</span>
-          </div>
-        </div>
-        {game.consoleName && (
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-white/60 drop-shadow-md">
-            {game.consoleName}
-          </p>
-        )}
-      </div>
-      <div className="absolute inset-0 rounded-md pointer-events-none transition-shadow duration-300 group-hover:ring-1 group-hover:ring-inset group-hover:ring-white/5"></div>
-    </div>
+    />
   );
 };
 
 interface SearchContentProps {
   onGameSelect: (game: SteamSearchResult) => void;
+  searchQuery: string;
 }
 
-export const SearchContent: React.FC<SearchContentProps> = ({ onGameSelect }) => {
-  const [query, setQuery] = useState('');
+export const SearchContent: React.FC<SearchContentProps> = ({ onGameSelect, searchQuery }) => {
+  const query = searchQuery;
   const [provider, setProvider] = useState<SearchProvider>('all');
   const [results, setResults] = useState<SteamSearchResult[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -134,20 +81,7 @@ export const SearchContent: React.FC<SearchContentProps> = ({ onGameSelect }) =>
   const [platformFiltersState, setPlatformFiltersState] = useState<Record<string, boolean>>(
     Object.fromEntries(platformFilters.map(p => [p, true]))
   );
-  const filterRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
   const { t } = useI18n();
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (filterRef.current && !filterRef.current.contains(e.target as Node) &&
-          buttonRef.current && !buttonRef.current.contains(e.target as Node)) {
-        setFilterOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
   const toggleNameFilter = useCallback((key: string) => {
     setHideFilters(prev => ({ ...prev, [key]: !prev[key] }));
@@ -190,13 +124,8 @@ export const SearchContent: React.FC<SearchContentProps> = ({ onGameSelect }) =>
     return { filteredResults: results.filter(g => !hidden.includes(g)), hiddenCount: hidden.length };
   }, [results, hideZeroAchievements, hideFilters, deactivatedPlatforms]);
 
-  const activeFiltersCount = (provider === 'all' ? 0 : 1)
-    + (hideZeroAchievements ? 1 : 0)
-    + Object.values(hideFilters).filter(Boolean).length
-    + deactivatedPlatforms.length;
 
-  const handleSearch = useCallback(async (e: React.FormEvent) => {
-    e.preventDefault();
+  const runSearch = useCallback(async () => {
     if (!query.trim()) return;
 
     setIsLoading(true);
@@ -249,127 +178,71 @@ export const SearchContent: React.FC<SearchContentProps> = ({ onGameSelect }) =>
     setIsLoading(false);
   }, [query, provider, t]);
 
+  // Debounced auto-search driven by the global titlebar query.
+  useEffect(() => {
+    if (!query.trim()) {
+      setResults([]);
+      setHasSearched(false);
+      setError(null);
+      return;
+    }
+    const timer = setTimeout(() => {
+      runSearch();
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [query, runSearch]);
+
   return (
     <div className="h-full flex flex-col overflow-hidden">
-      <header className="flex-shrink-0 w-full mb-4 relative z-50">
-        <form onSubmit={handleSearch} className="relative w-full group">
-          <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none z-10">
-            <SearchIcon className={`text-lg transition-colors duration-300 ${query ? 'text-foreground' : 'text-muted-foreground group-focus-within:text-foreground'}`} />
-          </div>
-          <Input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={`${t('sidebar.search')}...`}
-            className="w-full h-12 pl-12 pr-14 text-[0.95rem] font-semibold"
-            aria-label={t('searchPage.searchButton')}
-          />
-          <div className="absolute inset-y-0 right-2 flex items-center z-10">
-            {isLoading ? (
-              <Loader2 className="size-4 animate-spin text-muted-foreground" />
-            ) : (
-              <button
-                ref={buttonRef}
-                type="button"
-                onClick={() => setFilterOpen(!filterOpen)}
-                className="relative flex items-center justify-center size-7 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                title={t('searchPage.searchFilters')}
-              >
-                <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
-                </svg>
-                {activeFiltersCount > 0 && (
-                  <span className="absolute -top-1 -right-1 size-3.5 rounded-full bg-primary text-primary-foreground text-[8px] font-bold flex items-center justify-center">
-                    {activeFiltersCount}
-                  </span>
-                )}
-              </button>
-            )}
-          </div>
-
-          {filterOpen && (
-            <div
-              ref={filterRef}
-              className="absolute top-full right-0 mt-2 w-64 max-h-[70vh] rounded-lg bg-popover shadow-xl shadow-black/20 z-50 animate-in fade-in-0 zoom-in-95 overflow-hidden flex flex-col"
-            >
-              <div className="overflow-y-auto custom-scrollbar p-1 flex-1 min-h-0">
-                <FilterSection label="Source" defaultOpen>
-                  {providerOptions.map((option) => (
-                    <label
-                      key={option.value}
-                      className={`flex items-center gap-2.5 px-2 py-1 rounded-md cursor-pointer text-sm transition-colors hover:bg-accent ${provider === option.value ? 'text-foreground' : 'text-muted-foreground'}`}
-                    >
-                      <span className="flex items-center justify-center size-4 rounded border border-border flex-shrink-0 bg-background">
-                        {provider === option.value && (
-                          <svg className="size-3 text-primary" viewBox="0 0 16 16" fill="currentColor">
-                            <path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.75.75 0 0 1 1.06-1.06L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z" />
-                          </svg>
-                        )}
-                      </span>
-                      <span className="flex items-center gap-2 flex-1 min-w-0">
-                        {option.icon}
-                        <span className="font-medium truncate">{option.label}</span>
-                      </span>
-                      <input
-                        type="radio"
-                        name="search-provider"
-                        value={option.value}
-                        checked={provider === option.value}
-                        onChange={() => {
-                          setProvider(option.value);
-                          setFilterOpen(false);
-                        }}
-                        className="sr-only"
-                      />
-                    </label>
-                  ))}
-                </FilterSection>
-
-                <div className="h-px bg-border mx-1" />
-
-                <FilterSection label="Exclusions" defaultOpen>
-                  <CheckboxItem
-                    label="0 achievements"
-                    checked={hideZeroAchievements}
-                    onChange={() => setHideZeroAchievements(!hideZeroAchievements)}
-                  />
-                  {nameFilters.map((tag) => (
-                    <CheckboxItem
-                      key={tag}
-                      label={tag}
-                      checked={hideFilters[tag]}
-                      onChange={() => toggleNameFilter(tag)}
-                    />
-                  ))}
-                </FilterSection>
-
-                <div className="h-px bg-border mx-1" />
-
-                <FilterSection label="Platform">
-                  {platformFilters.map((platform) => (
-                    <CheckboxItem
-                      key={platform}
-                      label={platform}
-                      checked={!!platformFiltersState[platform]}
-                      onChange={() => togglePlatformFilter(platform)}
-                      count={platformMatchCounts[platform]}
-                    />
-                  ))}
-                </FilterSection>
-              </div>
-
-              {hiddenCount > 0 && (
-                <>
-                  <div className="h-px bg-border" />
-                  <div className="px-3 py-2 text-[11px] text-muted-foreground flex-shrink-0">
-                    <span className="font-semibold text-foreground">{hiddenCount}</span> game{hiddenCount !== 1 ? 's' : ''} hidden
-                  </div>
-                </>
-              )}
+      <TitleBarFilterMenu
+        title={t('searchPage.searchFilters')}
+        open={filterOpen}
+        onOpenChange={setFilterOpen}
+        leading={isLoading ? <Loader2 className="size-4 animate-spin text-muted-foreground" /> : undefined}
+        footer={
+          hiddenCount > 0 ? (
+            <div className="border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
+              <span className="text-foreground">{hiddenCount}</span> games hidden
             </div>
-          )}
-        </form>
-      </header>
+          ) : undefined
+        }
+      >
+        <FilterSection label="Source" defaultOpen>
+          {providerOptions.map(option => (
+            <FilterRadioItem
+              key={option.value}
+              name="search-provider"
+              value={option.value}
+              label={option.label}
+              icon={option.icon}
+              checked={provider === option.value}
+              onChange={() => {
+                setProvider(option.value);
+                setFilterOpen(false);
+              }}
+            />
+          ))}
+        </FilterSection>
+        <div className="h-px bg-border mx-1" />
+        <FilterSection label="Exclusions" defaultOpen>
+          <FilterCheckboxItem label="0 achievements" checked={hideZeroAchievements} onChange={() => setHideZeroAchievements(!hideZeroAchievements)} />
+          {nameFilters.map(tag => (
+            <FilterCheckboxItem key={tag} label={tag} checked={hideFilters[tag]} onChange={() => toggleNameFilter(tag)} />
+          ))}
+        </FilterSection>
+        <div className="h-px bg-border mx-1" />
+        <FilterSection label="Platform">
+          {platformFilters.map(platform => (
+            <FilterCheckboxItem
+              key={platform}
+              label={platform}
+              checked={!!platformFiltersState[platform]}
+              onChange={() => togglePlatformFilter(platform)}
+              count={platformMatchCounts[platform]}
+            />
+          ))}
+        </FilterSection>
+      </TitleBarFilterMenu>
 
       <div className="flex-grow overflow-y-auto no-scrollbar pb-10 custom-scrollbar">
         {filteredResults.length > 0 && (
@@ -380,13 +253,13 @@ export const SearchContent: React.FC<SearchContentProps> = ({ onGameSelect }) =>
 
         {error && (
           <div className="flex flex-col items-center justify-center p-12 bg-red-500/5 border border-red-500/10 rounded-md">
-            <p className="text-sm font-bold text-red-400 uppercase tracking-widest">{error}</p>
+            <p className="text-sm text-red-400 tracking-widest">{error}</p>
           </div>
         )}
 
         {!isLoading && !error && hasSearched && filteredResults.length === 0 && (
           <div className="flex flex-col items-center justify-center p-12 border rounded-md bg-muted/30 border-border">
-            <p className="text-[11px] font-bold tracking-wide opacity-70 text-muted-foreground">
+            <p className="text-[11px] tracking-wide opacity-70 text-muted-foreground">
               {t('searchPage.noResults', { query })}
             </p>
           </div>

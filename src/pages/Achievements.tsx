@@ -16,7 +16,6 @@ import {
   CheckIcon,
   ExportIcon,
   LockIcon,
-  SearchIcon,
 } from "../components/Icons";
 import TimestampSelector from "../components/TimestampSelector";
 import GlobalTimestampManager, {
@@ -30,9 +29,8 @@ import {
   getAchievementsForGameSource,
   getSteamAchievementSource,
 } from "../tauri-api";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Loader2, Search as SearchIconLucide } from "lucide-react";
 import {
   dateToTimestamp,
@@ -40,6 +38,11 @@ import {
   timestampToMillis,
   unixSecondsToTimestamp,
 } from "../formatters";
+import {
+  TitleBarFilterMenu,
+  FilterSection,
+  FilterSortItem,
+} from "@/components/TitleBarFilterMenu";
 
 const AchievementCard: React.FC<{
   achievement: Achievement;
@@ -62,6 +65,7 @@ const AchievementCard: React.FC<{
   const { dateFormat, timeFormat, hideHiddenAchievements } = useTheme();
   const { t } = useI18n();
   const displayIcon = isCompleted ? achievement.icon : (achievement.iconLocked || achievement.icon);
+  const percent = achievement.percent;
 
   const handleSetCurrentTimestamp = () => {
     if (!isCompleted) return;
@@ -72,138 +76,166 @@ const AchievementCard: React.FC<{
   };
 
   const isHidden = !readOnly && hideHiddenAchievements && achievement.hidden && !isCompleted;
-  const rarityColor = !achievement.percent
-    ? "bg-gray-500"
-    : achievement.percent < 10
-      ? "bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.4)]"
-      : achievement.percent < 30
-        ? "bg-purple-400"
-        : "bg-blue-400";
+  const isRare = percent != null && percent < 10;
+  const rarityLabel = percent == null ? null : percent < 10 ? "Rare" : percent < 30 ? "Uncommon" : "Common";
 
   if (readOnly) {
     return (
-      <div className="group relative flex items-start gap-3.5 p-3.5 rounded-md transition-all duration-300 bg-card overflow-hidden">
-        {achievement.percent !== undefined && achievement.percent > 0 && (
-          <div className="absolute top-0 left-0 right-0 h-1 bg-black/20">
-            <div
-              className={`h-full ${rarityColor}`}
-              style={{ width: `${Math.max(5, achievement.percent)}%` }}
-            />
+      <div className="relative flex items-start gap-3 rounded-(--radius-card) bg-card p-3.5 transition-colors">
+        <div className="size-11 shrink-0 overflow-hidden rounded-lg bg-secondary/50">
+          <img
+            src={displayIcon}
+            alt={achievement.displayName}
+            className="h-full w-full object-cover"
+          />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="truncate text-sm font-medium text-foreground">{achievement.displayName}</h3>
+            {percent != null && percent > 0 && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <span
+                      className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium tabular-nums ${
+                        isRare
+                          ? "bg-amber-500/12 text-amber-400"
+                          : "bg-secondary text-muted-foreground-1"
+                      }`}
+                    />
+                  }
+                >
+                  {percent.toFixed(1)}%
+                </TooltipTrigger>
+                <TooltipContent side="left">{rarityLabel} · {percent.toFixed(1)}% global</TooltipContent>
+              </Tooltip>
+            )}
           </div>
-        )}
-
-        <img
-          src={displayIcon}
-          alt={achievement.displayName}
-          className="w-12 h-12 rounded-md object-cover ring-1 ring-white/10 shadow-lg flex-shrink-0"
-        />
-
-        <div className="flex-grow min-w-0 flex flex-col gap-0.5">
-          <h3 className="font-semibold text-xs text-foreground truncate">
-            {achievement.displayName}
-          </h3>
-          <p className="text-[10px] font-medium leading-relaxed text-foreground opacity-70 line-clamp-2">
+          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground-2">
             {achievement.description || t("achievementsPage.noDescription")}
           </p>
         </div>
-
-        {achievement.percent !== undefined && achievement.percent > 0 && (
-          <div className="flex-shrink-0 self-center">
-            <span
-              className={`text-[10px] font-bold tabular-nums ${achievement.percent < 10 ? "text-amber-400" : "text-muted-foreground opacity-60"}`}
-            >
-              {achievement.percent.toFixed(1)}%
-            </span>
-          </div>
-        )}
       </div>
     );
   }
 
   return (
     <div
-      className={`group relative flex flex-col gap-4 p-4 rounded-md transition-all duration-300 cursor-pointer h-[155px] achievement-card overflow-hidden bg-card border-transparent ${isCompleted ? "shadow-xl" : "hover:bg-accent"}`}
+      role="button"
+      tabIndex={0}
       onClick={onToggle}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onToggle();
+        }
+      }}
+      className={`group relative flex h-[140px] flex-col justify-between gap-2.5 rounded-(--radius-card) p-3.5 transition-colors duration-150 cursor-pointer select-none outline-none focus-visible:ring-2 focus-visible:ring-ring/60 ${
+        isCompleted
+          ? "bg-primary/[0.08] hover:bg-primary/[0.12]"
+          : "bg-card hover:bg-secondary/50"
+      }`}
     >
-      {isHidden && (
-        <div
-          className="absolute inset-0 z-20 backdrop-blur-md bg-card/80 flex flex-col items-center justify-center transition-opacity duration-300 opacity-100 group-hover:opacity-0"
-          style={{ pointerEvents: "none" }}
-        >
-          <LockIcon className="text-2xl mb-2 opacity-50" />
-          <span className="text-[10px] font-semibold opacity-60">
-            {t("achievementsPage.hiddenAchievement")}
-          </span>
-        </div>
-      )}
-
-      {achievement.percent !== undefined && achievement.percent > 0 && !showUnlockRateBar && (
-        <div className="absolute top-0 left-0 right-0 h-1 bg-black/20">
-          <div
-            className={`h-full ${rarityColor}`}
-            style={{ width: `${Math.max(5, achievement.percent)}%` }}
-          />
-        </div>
-      )}
-
-      <div
-        className={`absolute top-3 right-3 w-5 h-5 rounded-sm flex items-center justify-center transition-all duration-300 z-10 ${isCompleted ? "shadow-lg bg-foreground" : "bg-transparent"}`}
-      >
-        {isCompleted && (
-          <CheckIcon className="text-[10px] text-background font-semibold" />
-        )}
-      </div>
-
-      <div className="flex items-start gap-4 w-full flex-grow pr-6">
-        <div className="relative flex-shrink-0">
+      <div className="flex items-start gap-3">
+        <div className="relative size-12 shrink-0 overflow-hidden rounded-lg bg-secondary/50 transition-all duration-200">
           <img
             src={displayIcon}
             alt={achievement.displayName}
-            className={`w-14 h-14 rounded-md object-cover ring-1 ring-white/10 shadow-lg transition-all duration-500 ${!isCompleted ? "grayscale opacity-40 brightness-75" : ""}`}
+            className={`h-full w-full object-cover transition-all duration-200 ${
+              !isCompleted ? "opacity-50 grayscale group-hover:opacity-75" : ""
+            }`}
           />
-          {showUnlockRateBar && achievement.percent !== undefined && achievement.percent > 0 && (
-            <Badge variant="outline" className={`absolute -bottom-1 -right-1 h-4 px-1 text-[8px] font-bold tabular-nums rounded-sm border-border/50 bg-background/90 ${achievement.percent < 10 ? "text-amber-400" : "text-muted-foreground"}`}>
-              {achievement.percent.toFixed(1)}%
-            </Badge>
-          )}
         </div>
-        <div className="flex-grow min-w-0">
-          <h3
-            className={`font-semibold text-xs transition-colors duration-300 ${isCompleted ? "text-foreground" : "text-muted-foreground"} ${isHidden ? "blur-sm group-hover:blur-0 transition-all" : ""}`}
-          >
-            {achievement.displayName}
-          </h3>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-2">
+            <h3
+              className={`truncate text-sm font-medium leading-snug transition-[filter,color] duration-200 ${
+                isCompleted ? "text-foreground" : "text-foreground/85"
+              } ${isHidden ? "blur-[3px] group-hover:blur-0" : ""}`}
+            >
+              {achievement.displayName}
+            </h3>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              <div
+                className={`inline-flex h-5 items-center overflow-hidden rounded-md transition-colors duration-150 ${
+                  isCompleted ? "bg-secondary/90" : "bg-secondary/50"
+                }`}
+              >
+                {percent != null && percent > 0 && (
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <span
+                          className={`inline-flex h-full items-center px-1.5 text-[11px] font-medium tabular-nums transition-colors duration-150 ${
+                            !isCompleted
+                              ? "text-muted-foreground-2/60"
+                              : isRare
+                                ? "bg-amber-500/15 text-amber-400"
+                                : "text-muted-foreground-1"
+                          }`}
+                        />
+                      }
+                    >
+                      {showUnlockRateBar ? `${percent.toFixed(0)}%` : `${percent.toFixed(1)}%`}
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom">{rarityLabel} · {percent.toFixed(1)}% global</TooltipContent>
+                  </Tooltip>
+                )}
+                <span
+                  className={`inline-flex size-5 items-center justify-center transition-colors duration-150 ${
+                    isCompleted
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-secondary/70 text-transparent group-hover:text-muted-foreground-2/60"
+                  }`}
+                >
+                  <CheckIcon className="size-3" />
+                </span>
+              </div>
+            </div>
+          </div>
+
           <p
-            className={`text-[10px] font-medium leading-relaxed mt-1 line-clamp-2 transition-opacity duration-300 text-foreground ${isCompleted ? "opacity-80" : "opacity-40"} ${isHidden ? "blur-sm group-hover:blur-0 transition-all" : ""}`}
+            className={`mt-1 line-clamp-2 text-xs leading-relaxed transition-[filter,color] duration-200 ${
+              isCompleted ? "text-muted-foreground-1" : "text-muted-foreground-2"
+            } ${isHidden ? "blur-[3px] group-hover:blur-0" : ""}`}
           >
             {achievement.description || t("achievementsPage.noDescription")}
           </p>
-
-          {achievement.percent !== undefined && achievement.percent > 0 && !showUnlockRateBar && (
-            <div
-              className={`mt-2 text-[9px] font-semibold flex items-center gap-1 ${isHidden ? "opacity-0 group-hover:opacity-60" : "opacity-40"}`}
-            >
-              <span
-                className={achievement.percent < 10 ? "text-amber-400" : ""}
-              >
-                {achievement.percent.toFixed(1)}%
-              </span>
-              <span>Unlocks</span>
-            </div>
-          )}
         </div>
       </div>
 
-      <div className="mt-auto" onClick={(e) => e.stopPropagation()}>
-        <TimestampSelector
-          timestamp={status.timestamp}
-          onChange={onTimestampChange}
-          onClear={onTimestampClear}
-          onSetCurrent={handleSetCurrentTimestamp}
-          disabled={!isCompleted}
-          dateFormat={dateFormat}
-          timeFormat={timeFormat}
-        />
+      <div
+        className="pt-1"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {isCompleted ? (
+          <TimestampSelector
+            timestamp={status.timestamp}
+            onChange={onTimestampChange}
+            onClear={onTimestampClear}
+            onSetCurrent={handleSetCurrentTimestamp}
+            disabled={false}
+            dateFormat={dateFormat}
+            timeFormat={timeFormat}
+          />
+        ) : (
+          <div
+            onClick={onToggle}
+            className="flex h-7 items-center justify-between px-1 text-xs text-muted-foreground-2 cursor-pointer"
+          >
+            <span className="flex items-center gap-1.5 opacity-70 group-hover:opacity-100 transition-opacity">
+              <LockIcon className="size-3" />
+              <span>{t("achievementsPage.markAsCompleted")}</span>
+            </span>
+            {isHidden && (
+              <span className="inline-flex h-5 items-center gap-1 rounded-md bg-secondary/60 px-1.5 text-[10px] font-medium text-muted-foreground-2 transition-opacity duration-200 group-hover:opacity-0">
+                <span>{t("achievementsPage.hiddenBadge")}</span>
+              </span>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -211,6 +243,7 @@ const AchievementCard: React.FC<{
 
 interface AchievementsContentProps {
   game: SteamSearchResult | null;
+  searchQuery: string;
   preferredSourcePath?: string | null;
   achievementStatus: Record<number, Record<string, AchievementStatus>>;
   onAchievementToggle: (
@@ -247,6 +280,7 @@ interface AchievementsContentProps {
 
 const AchievementsContent: React.FC<AchievementsContentProps> = ({
   game,
+  searchQuery,
   preferredSourcePath,
   achievementStatus,
   onAchievementToggle,
@@ -258,11 +292,11 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
 }) => {
   const { t } = useI18n();
   const { games: monitoredGames } = useMonitoredAchievements();
-  const [searchQuery, setSearchQuery] = useState("");
   const [sortType, setSortType] = useState<"alphabetical" | "unlockTime">(
     "alphabetical",
   );
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
+  const [statusFilter, setStatusFilter] = useState<"all" | "unlocked" | "locked">("all");
   const [unlockMode, setUnlockMode] = useState<UnlockMode>("current");
   const [customTimestamp, setCustomTimestamp] = useState<Timestamp>({
     day: "",
@@ -317,7 +351,6 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
   };
 
   useEffect(() => {
-    setSearchQuery("");
     sourceStatusInitializedRef.current.clear();
   }, [game, preferredSourcePath]);
 
@@ -454,10 +487,15 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
                 (currentStatus.completed !== false ||
                   currentStatus.timestamp.day !== "");
 
-              if (!isLocallySet) {
-                const unlockTime = Number(
-                  ach.unlockTime ?? ach.unlocktime ?? 0,
-                );
+              const unlockTime = Number(
+                ach.unlockTime ?? ach.unlocktime ?? 0,
+              );
+              const needsTimestampHydration =
+                currentStatus?.completed === true &&
+                currentStatus.timestamp.day === "" &&
+                unlockTime > 0;
+
+              if (!isLocallySet || needsTimestampHydration) {
                 const timestamp = unixSecondsToTimestamp(unlockTime, timeFormat);
 
                 onAchievementStatusUpdate(
@@ -572,8 +610,31 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
       .toLowerCase();
   };
 
+  const { unlockedCount, lockedCount } = useMemo(() => {
+    if (!game) return { unlockedCount: 0, lockedCount: 0 };
+    let unlocked = 0;
+    for (const ach of achievements) {
+      const st = achievementStatus[game.id]?.[ach.internalName];
+      const isUnlocked = st ? st.completed : !!ach.unlocked;
+      if (isUnlocked) unlocked += 1;
+    }
+    return { unlockedCount: unlocked, lockedCount: achievements.length - unlocked };
+  }, [achievements, achievementStatus, game]);
+
+  const progressPercent = achievements.length > 0
+    ? Math.round((unlockedCount / achievements.length) * 100)
+    : 0;
+
   const filteredAchievements = useMemo(() => {
     let result = [...achievements];
+
+    if (statusFilter !== "all" && game) {
+      result = result.filter((ach) => {
+        const st = achievementStatus[game.id]?.[ach.internalName];
+        const isUnlocked = st ? st.completed : !!ach.unlocked;
+        return statusFilter === "unlocked" ? isUnlocked : !isUnlocked;
+      });
+    }
 
     if (searchQuery.trim()) {
       const normalizedQuery = normalizeString(searchQuery);
@@ -620,6 +681,7 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
   }, [
     achievements,
     searchQuery,
+    statusFilter,
     sortType,
     sortDirection,
     achievementStatus,
@@ -657,121 +719,106 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
         unlockMode={unlockMode}
       />
       <div className="flex flex-col h-full gap-4">
-        <header className="flex-shrink-0 flex flex-col sm:flex-row justify-between sm:items-end gap-6">
-          <div className="flex-1 min-w-0">
-            <h1
-              className="text-3xl font-semibold truncate leading-none text-foreground"
-              title={game.name}
+        <TitleBarFilterMenu title={t("searchPage.searchFilters")}>
+          <FilterSection label="Actions" defaultOpen>
+            <button
+              type="button"
+              onClick={toggleAllAchievements}
+              className="w-full flex items-center gap-2.5 px-2 py-1 rounded-md text-sm text-foreground hover:bg-accent transition-colors"
             >
-              {game.name}
-            </h1>
-          </div>
-          <div className="flex items-center gap-3 w-full sm:w-auto">
-            <div className="relative group w-full sm:w-64">
-              <div className="absolute inset-y-0 left-3.5 flex items-center pointer-events-none">
-                <SearchIconLucide
-                  className={`size-4 transition-colors duration-300 ${searchQuery ? "text-foreground" : "text-muted-foreground group-focus-within:text-foreground"}`}
-                />
-              </div>
-              <Input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t("achievementsPage.searchPlaceholder")}
-                className="w-full h-11 pl-11 pr-4 text-[0.95rem] font-semibold"
-                aria-label={t("achievementsPage.searchPlaceholder")}
-              />
-            </div>
-
-            <div className="flex p-1 rounded-md border h-11 bg-muted/30 border-border">
-              <Button
-                variant={hasSelected ? "default" : "ghost"}
-                size="sm"
-                onClick={toggleAllAchievements}
-                title={
-                  hasSelected
-                    ? t("achievementsPage.unselectAll")
-                    : t("achievementsPage.selectAll")
+              {hasSelected ? <LockIcon className="size-3.5 shrink-0" /> : <CheckIcon className="size-3.5 shrink-0" />}
+              <span className="truncate">{hasSelected ? t("achievementsPage.unselectAll") : t("achievementsPage.selectAll")}</span>
+            </button>
+          </FilterSection>
+          <div className="h-px bg-border mx-1" />
+          <FilterSection label="Sort" defaultOpen>
+            <FilterSortItem
+              label="A-Z"
+              active={sortType === "alphabetical"}
+              direction={sortDirection}
+              onClick={() => {
+                if (sortType === "alphabetical") {
+                  setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
+                } else {
+                  setSortType("alphabetical");
+                  setSortDirection("asc");
                 }
-                className="px-3 h-full rounded-sm"
-              >
-                {hasSelected ? (
-                  <LockIcon className="text-xl" />
-                ) : (
-                  <CheckIcon className="text-xl" />
-                )}
-              </Button>
-
-              <div className="w-px my-1.5 mx-1 opacity-20 bg-foreground" />
-
-              <Button
-                variant={sortType === "alphabetical" ? "default" : "ghost"}
-                size="sm"
-                onClick={() => setSortType("alphabetical")}
-                className="px-3 h-full rounded-sm text-[10px] font-semibold"
-                title="A-Z"
-              >
-                A-Z
-              </Button>
-              <Button
-                variant={sortType === "unlockTime" ? "default" : "ghost"}
-                size="sm"
-                onClick={() => setSortType("unlockTime")}
-                className="px-3 h-full rounded-sm text-[10px] font-semibold"
-                title="Time"
-              >
-                Time
-              </Button>
-
-              <div className="w-px my-1.5 mx-1 opacity-20 bg-foreground" />
-
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() =>
-                  setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"))
+              }}
+            />
+            <FilterSortItem
+              label="Time"
+              active={sortType === "unlockTime"}
+              direction={sortDirection}
+              onClick={() => {
+                if (sortType === "unlockTime") {
+                  setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
+                } else {
+                  setSortType("unlockTime");
+                  setSortDirection("asc");
                 }
-                className="px-3 h-full rounded-sm"
-                title={sortDirection === "asc" ? "Ascending" : "Descending"}
-              >
-                <div
-                  className={`transition-transform duration-300 ${sortDirection === "desc" ? "rotate-180" : ""}`}
-                >
-                  <svg
-                    className="w-3.5 h-3.5"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
+              }}
+            />
+          </FilterSection>
+        </TitleBarFilterMenu>
+
+        {!loadingAchievements && achievements.length > 0 && (
+          <header className="shrink-0 flex flex-wrap items-center justify-between gap-2">
+            <h1 className="sr-only" title={game.name}>{game.name}</h1>
+            <div className="inline-flex items-center rounded-lg border-[0.5px] border-border-1 bg-secondary/70 p-0.5">
+              {([
+                { id: "all", label: t("achievementsPage.filterAll"), count: achievements.length },
+                { id: "unlocked", label: t("achievementsPage.filterUnlocked"), count: unlockedCount },
+                { id: "locked", label: t("achievementsPage.filterLocked"), count: lockedCount },
+              ] as const).map((tab) => {
+                const active = statusFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setStatusFilter(tab.id)}
+                    className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors duration-100 cursor-pointer outline-none select-none ${
+                      active
+                        ? "bg-card text-foreground border-[0.5px] border-border-1"
+                        : "text-muted-foreground-1 hover:text-foreground border-[0.5px] border-transparent"
+                    }`}
                   >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={3}
-                      d="M19 9l-7 7-7-7"
-                    />
-                  </svg>
-                </div>
-              </Button>
+                    <span>{tab.label}</span>
+                    <span className={`tabular-nums text-[11px] ${active ? "text-muted-foreground-1" : "text-muted-foreground-2"}`}>
+                      {tab.count}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-          </div>
-        </header>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={toggleAllAchievements}
+              className="h-8 gap-1.5 text-xs"
+            >
+              {hasSelected ? <LockIcon className="size-3.5" /> : <CheckIcon className="size-3.5" />}
+              <span>{hasSelected ? t("achievementsPage.unselectAll") : t("achievementsPage.selectAll")}</span>
+            </Button>
+          </header>
+        )}
 
         <div
-          className="flex-grow overflow-y-auto custom-scrollbar min-h-0 pr-2"
+          className="flex-1 overflow-y-auto custom-scrollbar min-h-0 pr-1"
           ref={containerRef}
         >
           {loadingAchievements ? (
-            <div className="flex-grow flex items-center justify-center h-full">
-              <Loader2 className="size-8 animate-spin text-muted-foreground" />
+            <div className="flex items-center justify-center h-full">
+              <Loader2 className="size-7 animate-spin text-muted-foreground-1" />
             </div>
           ) : achievements.length === 0 ? (
-            <div className="flex-grow flex items-center justify-center h-full border rounded-md bg-muted/30 border-border text-muted-foreground">
-              <p className="text-[11px] font-bold tracking-wide opacity-70">
+            <div className="flex items-center justify-center h-full rounded-(--radius-card) border-[0.5px] border-border-1 bg-card/50 text-muted-foreground-2">
+              <p className="text-sm">
                 {t("achievementsPage.noAchievements")}
               </p>
             </div>
           ) : filteredAchievements.length > 0 ? (
-            <div className={`grid gap-3 p-1 ${isRetroAchievementsSource ? "grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5" : "grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4"}`}>
+            <div className={`grid gap-3.5 pb-2 ${isRetroAchievementsSource ? "grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5" : "grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"}`}>
               {filteredAchievements.map((ach) => {
                 const status =
                   achievementStatus[game.id]?.[ach.internalName] ??
@@ -817,8 +864,8 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
             </div>
           ) : (
             <div className="h-full flex flex-col items-center justify-center text-center select-none pointer-events-none">
-              <SearchIconLucide className="size-16 mb-5 text-foreground opacity-15" />
-              <h2 className="text-lg font-semibold text-foreground opacity-35 leading-none">
+              <SearchIconLucide className="size-14 mb-4 text-foreground opacity-15" />
+              <h2 className="text-base font-medium text-foreground opacity-45 leading-none">
                 {t("achievementsPage.noResultsForQuery", {
                   query: searchQuery,
                 })}
@@ -827,8 +874,8 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
           )}
         </div>
 
-        {filteredAchievements.length > 0 && (
-          <footer className="flex-shrink-0 flex flex-col md:flex-row justify-between items-center gap-4 mt-1.5 pt-3.5 border-t border-border">
+        {achievements.length > 0 && (
+          <footer className="shrink-0 flex flex-col md:flex-row justify-between items-center gap-3 pt-3 border-t-[0.5px] border-border-1">
             <div className="w-full md:w-auto">
               <GlobalTimestampManager
                 mode={unlockMode}
@@ -841,18 +888,25 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
             <div className="flex items-center gap-2 w-full md:w-auto">
               <Button
                 variant="outline"
+                size="lg"
                 onClick={onExportStart}
-                className="flex-1 md:flex-none h-11 px-6 text-[10px] font-semibold"
+                className="flex-1 md:flex-none px-4"
               >
-                <ExportIcon className="text-lg opacity-50" />
+                <ExportIcon className="size-4 text-muted-foreground-1" />
                 <span>{t("globalTimestampManager.export")}</span>
               </Button>
               <Button
+                size="lg"
                 onClick={() => setIsUnlockModalOpen(true)}
-                className="flex-1 md:flex-none h-11 px-8 text-[10px] font-semibold"
+                className="flex-1 md:flex-none px-5"
               >
-                <LockIcon className="text-lg" />
+                <LockIcon className="size-4" />
                 <span>{t("globalTimestampManager.unlock")}</span>
+                {unlockedCount > 0 && (
+                  <span className="ml-0.5 rounded-full bg-primary-foreground/20 px-1.5 py-0.5 text-[11px] tabular-nums leading-none">
+                    {unlockedCount}
+                  </span>
+                )}
               </Button>
             </div>
           </footer>
