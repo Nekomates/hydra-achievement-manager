@@ -20,9 +20,9 @@ import { awardRetroAchievement, deleteRetroAchievementUnlock, unlockAchievements
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { toast } from 'sonner';
-import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import { version as appVersion, versionDateTag as appVersionDateTag } from '../src-tauri/version.json';
+import { version as appVersion } from '../src-tauri/version.json';
+import { compareSemver, fetchGitHubReleases, parseReleaseVersion } from './lib/github-updates';
 import {
   convertTimestampTimeFormat,
   dateToTimestamp,
@@ -37,15 +37,6 @@ const MIN_SIDEBAR_WIDTH = 80;
 const MAX_SIDEBAR_WIDTH = 500;
 const SNAP_THRESHOLD = 120;
 const ACHIEVEMENT_STATUS_CACHE_KEY = 'achievement_status_cache_v1';
-const UPDATES_URL =
-  import.meta.env.VITE_UPDATES_URL ||
-  "https://raw.githubusercontent.com/Levynsk/hydra-achievement-manager/refs/heads/main/updates.json";
-
-interface UpdateEntry {
-  version: string;
-  subVersion?: string;
-}
-
 const App: React.FC = () => {
   const [activeTabId, setActiveTabId] = useState<string>('jogos');
   const [globalSearchQuery, setGlobalSearchQuery] = useState('');
@@ -76,6 +67,14 @@ const App: React.FC = () => {
     };
 
     checkWizardStatus();
+
+    const handleOpenWizard = () => {
+      setShowWizard(true);
+    };
+    window.addEventListener('open-onboarding-wizard', handleOpenWizard);
+    return () => {
+      window.removeEventListener('open-onboarding-wizard', handleOpenWizard);
+    };
   }, []);
 
   const getErrorMessage = (error: unknown): string => {
@@ -87,48 +86,20 @@ const App: React.FC = () => {
     return String(error ?? '');
   };
 
-  const parseSemver = (version: string): [number, number, number] => {
-    const [major = '0', minor = '0', patch = '0'] = version.split('.');
-    return [Number(major) || 0, Number(minor) || 0, Number(patch) || 0];
-  };
-
-  const parseDateTag = (tag?: string): number => {
-    if (!tag) return 0;
-    const digits = tag.replace(/\D/g, '');
-    return Number(digits) || 0;
-  };
-
-  const compareUpdates = (a: UpdateEntry, b: UpdateEntry): number => {
-    const [aMaj, aMin, aPat] = parseSemver(a.version);
-    const [bMaj, bMin, bPat] = parseSemver(b.version);
-    if (aMaj !== bMaj) return aMaj - bMaj;
-    if (aMin !== bMin) return aMin - bMin;
-    if (aPat !== bPat) return aPat - bPat;
-    return parseDateTag(a.subVersion) - parseDateTag(b.subVersion);
-  };
-
   useEffect(() => {
     let cancelled = false;
 
     const checkForUpdatesOnStartup = async () => {
       try {
-        const response = await tauriFetch(UPDATES_URL, { method: 'GET' });
-        const data = await response.json() as { updates?: UpdateEntry[] };
-        const updates = data?.updates || [];
-        if (!updates.length || cancelled) return;
+        const releases = await fetchGitHubReleases(10);
+        if (!releases.length || cancelled) return;
 
-        const latest = [...updates].sort(compareUpdates).at(-1);
-        if (!latest) return;
+        const latest = releases.find((release) => !release.prerelease) || releases[0];
+        const latestVersion = parseReleaseVersion(latest.tag_name);
 
-        const current: UpdateEntry = {
-          version: appVersion,
-          subVersion: appVersionDateTag || '',
-        };
-
-        if (compareUpdates(latest, current) > 0) {
-          const latestLabel = `v${latest.version}${latest.subVersion ? ` ${latest.subVersion}` : ''}`;
+        if (compareSemver(latestVersion, appVersion) > 0) {
           toast(t('settings.updates.updateAvailable'), {
-            description: `${t('settings.updates.currentVersion').replace('{version}', latestLabel)}. ${t('settings.updates.description')}`,
+            description: `${t('settings.updates.currentVersion').replace('{version}', `v${latestVersion}`)}. ${t('settings.updates.description')}`,
             duration: 5000,
           });
         } else {
@@ -867,10 +838,13 @@ const App: React.FC = () => {
   if (showWizard) {
     return (
       <>
-        <InitialWizard onFinish={() => {
-          setShowWizard(false);
-          localStorage.setItem('wizardCompleted', 'true');
-        }} />
+        <InitialWizard
+          isWindowMaximized={isWindowMaximized}
+          onFinish={() => {
+            setShowWizard(false);
+            localStorage.setItem('wizardCompleted', 'true');
+          }}
+        />
         <Toaster />
       </>
     );
@@ -917,7 +891,7 @@ const App: React.FC = () => {
               />
             )}
             <main
-              className={`flex-1 min-w-0 bg-panel transition-all duration-300 ${currentView === 'main' ? 'rounded-(--radius-panel) border-[0.5px] border-border mr-2 mb-2 mt-0' : 'ml-0'} ${currentView === 'export' || isLayoutManaged ? 'overflow-hidden' : 'overflow-y-auto'} ${activeTabId === 'jogos' ? 'no-scrollbar' : ''}`}
+              className={`flex-1 min-w-0 bg-panel transition-all duration-300 ${currentView === 'main' ? 'rounded-(--radius-panel) border-[0.5px] border-border mr-2 mb-2 mt-0' : 'rounded-(--radius-panel) border-[0.5px] border-border mx-2 mb-2 mt-0'} ${currentView === 'export' || isLayoutManaged ? 'overflow-hidden' : 'overflow-y-auto'} ${activeTabId === 'jogos' ? 'no-scrollbar' : ''}`}
             >
               <div className={currentView === 'main' && isLayoutManaged ? 'h-full px-8 py-4' : (currentView === 'main' ? 'px-8 py-4' : 'h-full')}>
                 {currentView === 'export' && selectedGame ? (
