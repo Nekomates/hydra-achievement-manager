@@ -86,6 +86,14 @@ export const MonitoredAchievementsProvider: React.FC<{ children: React.ReactNode
   const steamSetupInProgressRef = useRef(false);
   const fetchedGameAchievementsRef = useRef<Set<string>>(new Set());
 
+  const toEpochMs = (val: Date | number | undefined | null): number => {
+    if (!val) return 0;
+    if (val instanceof Date) return val.getTime();
+    if (typeof val === 'number') return val > 1e12 ? val : val * 1000;
+    const parsed = new Date(val as any).getTime();
+    return Number.isNaN(parsed) ? 0 : parsed;
+  };
+
   const getLocalAchievementCounts = (game: GameAchievements) => ({
     current: game.achievements.filter((a: any) => a.achieved).length,
     total: game.achievements.length,
@@ -198,9 +206,14 @@ export const MonitoredAchievementsProvider: React.FC<{ children: React.ReactNode
       return null;
     }
 
-    const available = await isSteamAvailable();
-    if (available) {
+    const available = await isSteamAvailable().catch(() => false);
+    if (!available) {
+      console.log('[Steam Integration] Steamworks unavailable; loading Steam games via local/Web API fallback');
+    } else {
       console.log('[Steam Integration] Enabled and available');
+    }
+
+    try {
       const initialSteamGames = await getSteamGames();
       setSteamGames(initialSteamGames);
       setIsSteamLoaded(true);
@@ -212,8 +225,8 @@ export const MonitoredAchievementsProvider: React.FC<{ children: React.ReactNode
         steamUnlistenRef.current = unlisten;
       }
       return steamUnlistenRef.current;
-    } else {
-      console.log('[Steam Integration] Enabled but Steam not available');
+    } catch (error) {
+      console.error('[Steam Integration] Failed to load Steam games:', error);
       setIsSteamLoaded(false);
     }
     return null;
@@ -277,9 +290,18 @@ export const MonitoredAchievementsProvider: React.FC<{ children: React.ReactNode
       try {
         if ((window as any).electronAPI) {
           const loadedSettings = await (window as any).electronAPI.loadSettings();
-          if (loadedSettings && loadedSettings.steamIntegrationEnabled !== undefined) {
-            console.log('[Steam Integration] Loading setting:', loadedSettings.steamIntegrationEnabled);
-            setSteamIntegrationEnabled(loadedSettings.steamIntegrationEnabled);
+          if (loadedSettings) {
+            const hasSteamAccountConfigured = Boolean(
+              loadedSettings.steamIntegrationEnabled ||
+              loadedSettings.steamId ||
+              loadedSettings.steamApiKey ||
+              loadedSettings.steamDisclaimerAccepted
+            );
+            console.log('[Steam Integration] Loading setting:', {
+              steamIntegrationEnabled: loadedSettings.steamIntegrationEnabled,
+              hasSteamAccountConfigured,
+            });
+            setSteamIntegrationEnabled(hasSteamAccountConfigured);
           }
           if (loadedSettings?.steamAchievementSource) {
             const newSource = loadedSettings.steamAchievementSource === 'api' ? 'steamapi' : loadedSettings.steamAchievementSource;
@@ -522,7 +544,10 @@ export const MonitoredAchievementsProvider: React.FC<{ children: React.ReactNode
         gameId: sg.gameId,
         name: sg.name,
         achievements: [], // Vazio inicialmente
-        lastModified: Date.now(),
+        lastModified: Number(sg.rtimeLastPlayed || 0),
+        rtimeLastPlayed: Number(sg.rtimeLastPlayed || 0),
+        playtimeForever: sg.playtimeForever,
+        playtime2weeks: sg.playtime2weeks,
         directory: 'steam://',
         source: 'steam',
         achievementsCurrent: stats ? Math.max(stats.current, sg.achievementsCurrent) : sg.achievementsCurrent,
@@ -542,9 +567,15 @@ export const MonitoredAchievementsProvider: React.FC<{ children: React.ReactNode
         steam.achievementsCurrent,
         steam.achievementsTotal,
       );
+      const latestModified =
+        toEpochMs(steam.lastModified) > toEpochMs(g.lastModified)
+          ? steam.lastModified
+          : g.lastModified;
       return {
         ...g,
         source: 'both',
+        lastModified: latestModified,
+        rtimeLastPlayed: steam.rtimeLastPlayed,
         achievementsCurrent: mergedCounts.current,
         achievementsTotal: mergedCounts.total,
         steamAchievementsCurrent: steam.achievementsCurrent,
@@ -573,9 +604,7 @@ export const MonitoredAchievementsProvider: React.FC<{ children: React.ReactNode
 
   const recentGames = useMemo(() => {
     const sorted = [...mergedGames].sort((a: any, b: any) => {
-      const timeA = typeof a.lastModified === 'number' ? a.lastModified * 1000 : new Date(a.lastModified).getTime();
-      const timeB = typeof b.lastModified === 'number' ? b.lastModified * 1000 : new Date(b.lastModified).getTime();
-      return timeB - timeA;
+      return toEpochMs(b.lastModified) - toEpochMs(a.lastModified);
     });
 
     return sorted.slice(0, 10).map((game: any) => {
