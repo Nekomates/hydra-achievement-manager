@@ -47,7 +47,6 @@ installer/
 *.tmp
 .tmp/
 tmp/
-updates.json
 
 # Zip archives (build artifacts / backups)
 *.zip

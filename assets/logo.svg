@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  
+  <rect width="512" height="512" rx="72" ry="72" fill="#000000" />
+
+  <defs>
+    
+    <mask id="skull-cutouts">
+      <rect width="512" height="512" fill="#FFFFFF" />
+      
+      
+      <polygon points="256,82 282,97 282,127 256,142 230,127 230,97" fill="#000000" />
+
+      
+      <polygon points="172,166 198,158 242,188 214,206 190,198 184,176" fill="#000000" />
+      
+      
+      <polygon points="340,166 314,158 270,188 298,206 322,198 328,176" fill="#000000" />
+
+      
+      <polygon points="256,204 244,222 256,216 268,222" fill="#000000" />
+
+      
+      <rect x="225" y="248" width="10" height="84" fill="#000000" />
+      <rect x="251" y="248" width="10" height="84" fill="#000000" />
+      <rect x="277" y="248" width="10" height="84" fill="#000000" />
+    </mask>
+
+    
+    <g id="tentacles-left">
+      
+      <polygon points="
+        186,238
+        142,214
+        124,182
+        132,144
+        108,114
+        68,112
+        50,128
+        84,130
+        96,158
+        82,194
+        94,224
+        134,254
+      " />
+
+      
+      <polygon points="
+        188,250
+        148,270
+        90,266
+        56,302
+        68,354
+        112,372
+        134,360
+        116,344
+        108,322
+        116,300
+        148,310
+        192,286
+      " />
+
+      
+      <polygon points="
+        194,294
+        148,336
+        146,390
+        194,434
+        186,474
+        222,456
+        222,424
+        182,362
+        222,322
+      " />
+    </g>
+  </defs>
+
+  
+  <g fill="#FFFFFF">
+    
+    <g mask="url(#skull-cutouts)">
+      <polygon points="
+        256,44
+        336,84
+        354,126
+        354,190
+        310,236
+        307,286
+        287,310
+        256,326
+        225,310
+        205,286
+        202,236
+        158,190
+        158,126
+        176,84
+      " />
+    </g>
+
+    
+    <circle cx="256" cy="112" r="14" />
+
+    
+    <use href="#tentacles-left" />
+    <use href="#tentacles-left" transform="translate(512, 0) scale(-1, 1)" />
+  </g>
+</svg>
