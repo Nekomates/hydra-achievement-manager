@@ -124,6 +124,7 @@
     "steamCustomTimestampWarning": "When unlocking through Steam, a custom timestamp is not applied. The final unlock time is managed by Steam servers.",
     "retroAchievementsCustomTimestampWarning": "When unlocking through RetroAchievements, a custom timestamp is not applied. The final unlock time is managed by RetroAchievements servers.",
     "retroAchievementsWebSessionRequiredWarning": "RetroAchievements web session is not configured. Removing previously unlocked achievements will be unavailable until the web session is saved in Connections settings.",
+    "xboxUnlockPermanentWarning": "Achievements unlocked on Xbox Live are permanent and cannot be removed or relocked. Unlock timestamps are also managed by Xbox servers.",
     "cancel": "Cancel",
     "unlockHere": "Unlock here",
     "existingAchievements": "{count} existing achievements",

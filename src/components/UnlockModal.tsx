@@ -14,6 +14,7 @@ import {
   SteamBrandIcon,
   HydraIcon,
   RetroAchievementsIcon,
+  XboxIcon,
   CheckIcon,
   SearchIcon,
 } from './Icons';
@@ -80,12 +81,14 @@ const getPrefixLabel = (path: string) => {
   if (isWinePath) return 'Wine/Proton prefix';
   if (path.startsWith('steam://')) return 'Steam library';
   if (path.startsWith('retroachievements://')) return 'RetroAchievements';
+  if (path.startsWith('xbox://')) return 'Xbox Live';
   return 'Local folder';
 };
 
 const getPathPreview = (path: string, steamVdfPath?: string | null) => {
   if (path.startsWith('steam://')) return steamVdfPath || 'libraryfolders.vdf';
   if (path.startsWith('retroachievements://')) return 'RetroAchievements API';
+  if (path.startsWith('xbox://')) return 'Xbox Live API';
   const normalized = normalizePath(path);
   const isWinePath = normalized.includes('/drive_c/');
   const displayPath = isWinePath ? (normalized.split('/drive_c/')[1] || path) : path;
@@ -95,6 +98,7 @@ const getPathPreview = (path: string, steamVdfPath?: string | null) => {
 const getDisplayTitleForPath = (path: string, steamVdfPath?: string | null) => {
   if (path.startsWith('steam://')) return 'Steam Library';
   if (path.startsWith('retroachievements://')) return 'RetroAchievements';
+  if (path.startsWith('xbox://')) return 'Xbox Live';
   const normalized = normalizePath(path);
   const isWinePath = normalized.includes('/drive_c/');
   const crackerName = getCrackerName(path);
@@ -129,7 +133,8 @@ const PathRow: React.FC<{
   const { dateFormat, timeFormat } = useTheme();
   const isSteam = path.startsWith('steam://');
   const isRetroAchievements = path.startsWith('retroachievements://');
-  const hasExistingFile = existingAchievementCount !== null && !isSteam && !isRetroAchievements;
+  const isXbox = path.startsWith('xbox://');
+  const hasExistingFile = existingAchievementCount !== null && !isSteam && !isRetroAchievements && !isXbox;
   const prefixLabel = getPrefixLabel(path);
   const displayPathFormatted = getPathPreview(path, steamVdfPath);
   const displayTitle = getDisplayTitleForPath(path, steamVdfPath);
@@ -168,6 +173,8 @@ const PathRow: React.FC<{
           <SteamBrandIcon className="size-4.5" />
         ) : isRetroAchievements ? (
           <RetroAchievementsIcon className="size-4.5" />
+        ) : isXbox ? (
+          <XboxIcon className="size-4.5" />
         ) : prefixLabel === 'Hydra Launcher prefix' ? (
           <HydraIcon className="size-4.5" />
         ) : (
@@ -210,9 +217,11 @@ const PathRow: React.FC<{
             ? 'Steam'
             : isRetroAchievements
               ? 'RA'
-              : hasExistingFile
-                ? `${existingAchievementCount} → ${newAchievementCount}`
-                : t('unlockModal.newPath')}
+              : isXbox
+                ? 'Xbox'
+                : hasExistingFile
+                  ? `${existingAchievementCount} → ${newAchievementCount}`
+                  : t('unlockModal.newPath')}
         </span>
         <span
           className={cn(
@@ -229,7 +238,7 @@ const PathRow: React.FC<{
   );
 };
 
-type ProviderKey = 'steam' | 'retroachievements' | 'hydra' | 'global';
+type ProviderKey = 'steam' | 'retroachievements' | 'xbox' | 'hydra' | 'global';
 
 interface ProviderGroup {
   key: ProviderKey;
@@ -263,11 +272,21 @@ const UnlockModal: React.FC<UnlockModalProps> = ({
   const isRetroAchievementsGame =
     (game as any)?.source === 'retroachievements' ||
     (game as any)?.directory === 'retroachievements://';
+  const isXboxGame =
+    (game as any)?.source === 'xbox' ||
+    (game as any)?.directory === 'xbox://';
+  const isIsolatedSource = isRetroAchievementsGame || isXboxGame;
 
   useEffect(() => {
     if (!isOpen) return;
 
-    setSelectedPath('');
+    if (isXboxGame) {
+      setSelectedPath(`xbox://${(game as any)?.serviceConfigId || ''}`);
+    } else if (isRetroAchievementsGame) {
+      setSelectedPath('retroachievements://');
+    } else {
+      setSelectedPath('');
+    }
     setPathFilter('');
     setIniLastModifiedByPath({});
     setHasSteamPathForCurrentGame(false);
@@ -377,12 +396,13 @@ const UnlockModal: React.FC<UnlockModalProps> = ({
     }
   };
 
-  const steamPaths = hasSteamPathForCurrentGame ? ['steam://'] : [];
+  const steamPaths = !isIsolatedSource && hasSteamPathForCurrentGame ? ['steam://'] : [];
   const retroAchievementsPaths = isRetroAchievementsGame ? ['retroachievements://'] : [];
-  const hydraPaths = gameWinePaths;
-  const globalOnlyPaths = globalPaths.filter((p) => !hydraPaths.includes(p));
+  const xboxPaths = isXboxGame ? [`xbox://${(game as any)?.serviceConfigId || ''}`] : [];
+  const hydraPaths = !isIsolatedSource ? gameWinePaths : [];
+  const globalOnlyPaths = !isIsolatedSource ? globalPaths.filter((p) => !hydraPaths.includes(p)) : [];
 
-  const steamArtUrl = isRetroAchievementsGame
+  const steamArtUrl = (isRetroAchievementsGame || isXboxGame)
     ? ((game as any).imageUrl || (game as any).logoUrl || getSteamHeaderUrl(game.id))
     : getSteamHeaderUrl(game.id);
 
@@ -398,6 +418,12 @@ const UnlockModal: React.FC<UnlockModalProps> = ({
       title: 'RetroAchievements',
       paths: retroAchievementsPaths,
       icon: <RetroAchievementsIcon className="size-4" />,
+    },
+    {
+      key: 'xbox',
+      title: 'Xbox Live',
+      paths: xboxPaths,
+      icon: <XboxIcon className="size-4" />,
     },
     ...(isLinux
       ? [
@@ -415,7 +441,7 @@ const UnlockModal: React.FC<UnlockModalProps> = ({
       paths: globalOnlyPaths,
       icon: <FolderIcon className="size-4" />,
     },
-  ], [globalOnlyPaths, hydraPaths, isLinux, retroAchievementsPaths, steamPaths, t]);
+  ], [globalOnlyPaths, hydraPaths, isLinux, retroAchievementsPaths, steamPaths, t, xboxPaths]);
 
   const availableProviderGroups = useMemo(
     () => providerGroups.filter((group) => group.paths.length > 0),
@@ -570,14 +596,16 @@ const UnlockModal: React.FC<UnlockModalProps> = ({
 
           {/* Bottom Actions inside Left Column */}
           <div className="space-y-2 pt-3">
-            {(showSteamCustomTimestampWarning || showRetroAchievementsCustomTimestampWarning) && (
+            {(showSteamCustomTimestampWarning || showRetroAchievementsCustomTimestampWarning || isXboxGame) && (
               <div className="flex items-start gap-2 rounded-lg bg-amber-500/10 p-2.5 text-[11px] leading-relaxed text-amber-300/90">
                 <AlertTriangle className="size-3.5 shrink-0 mt-0.5 text-amber-400" />
                 <div>
                   <p>
-                    {showRetroAchievementsCustomTimestampWarning
-                      ? t('unlockModal.retroAchievementsCustomTimestampWarning')
-                      : t('unlockModal.steamCustomTimestampWarning')}
+                    {isXboxGame
+                      ? t('unlockModal.xboxUnlockPermanentWarning')
+                      : showRetroAchievementsCustomTimestampWarning
+                        ? t('unlockModal.retroAchievementsCustomTimestampWarning')
+                        : t('unlockModal.steamCustomTimestampWarning')}
                   </p>
                   {showRetroAchievementsCustomTimestampWarning && !hasRetroAchievementsWebSession && (
                     <p className="mt-1 text-amber-300/75">

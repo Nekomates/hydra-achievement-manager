@@ -16,7 +16,7 @@ import LibraryContent from './pages/Library';
 import AchievementsContent from './pages/Achievements';
 import ExportPage from './pages/Export';
 import InitialWizard from './pages/InitialWizard';
-import { awardRetroAchievement, deleteRetroAchievementUnlock, unlockAchievements, reloadAchievements, getAchievementsForGameSource, getSteamLibraryInfo, getAchievementIniLastModified, loadSettings } from './tauri-api';
+import { awardRetroAchievement, deleteRetroAchievementUnlock, getXboxGameAchievements, unlockXboxAchievements, unlockAchievements, reloadAchievements, getAchievementsForGameSource, getSteamLibraryInfo, getAchievementIniLastModified, loadSettings } from './tauri-api';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { toast } from 'sonner';
@@ -415,6 +415,7 @@ const App: React.FC = () => {
     const gameId = selectedGame.id.toString();
     const isSteam = path.startsWith('steam://');
     const isRetroAchievements = path.startsWith('retroachievements://');
+    const isXbox = path.startsWith('xbox://');
     const unlockSourcePath = isSteam ? 'steam://' : path;
 
     const generateTimestamp = (): Timestamp => {
@@ -464,6 +465,95 @@ const App: React.FC = () => {
           };
         });
     const unlockedCount = achievements.filter((a) => a.completed).length;
+
+    if (isXbox) {
+      const removedAchievements = (allAchievements || []).filter((achievement) => {
+        if (!achievement.unlocked) return false;
+        const status = gameStatuses[achievement.internalName];
+        return status?.completed === false;
+      });
+      const alreadyUnlockedIds = new Set(
+        (allAchievements || []).filter((a) => a.unlocked).map((a) => a.internalName),
+      );
+      const idsToUnlock = achievements
+        .filter((a) => a.completed && !alreadyUnlockedIds.has(a.name))
+        .map((a) => a.name);
+
+      if (removedAchievements.length > 0 && idsToUnlock.length === 0) {
+        toast.warning('Xbox Live does not support removing achievements', {
+          description: 'Xbox Live only allows unlocking achievements, not relocking or removing unlocked ones.',
+          duration: 5000,
+        });
+        return;
+      }
+
+      if (idsToUnlock.length === 0) {
+        toast.error('No Xbox achievements selected', {
+          description: 'Select at least one locked achievement to unlock.',
+          duration: 4000,
+        });
+        return;
+      }
+
+      try {
+        let scid = path.replace('xbox://', '').trim() || String(selectedGame.serviceConfigId || '').trim();
+        let xboxAchs = await getXboxGameAchievements(gameId, !!selectedGame.isXbox360);
+        if (!scid) {
+          scid = xboxAchs.find((a) => a.serviceConfigId)?.serviceConfigId || '';
+        }
+
+        const unlockableMap = new Map(xboxAchs.map((a) => [a.id, a]));
+        const validIds = idsToUnlock.filter((id) => {
+          const entry = unlockableMap.get(id);
+          return !entry || entry.isUnlockable;
+        });
+
+        if (validIds.length === 0) {
+          toast.warning('Selected Xbox achievements cannot be unlocked', {
+            description: 'Event-based or Xbox 360 achievements cannot be unlocked via the Title-based REST API.',
+            duration: 6000,
+          });
+          return;
+        }
+
+        const result = await unlockXboxAchievements(gameId, scid, validIds);
+        if (removedAchievements.length > 0) {
+          toast.info('Some changes skipped', {
+            description: 'Xbox Live does not support removing already unlocked achievements.',
+            duration: 4000,
+          });
+        }
+        toast.success('Xbox achievements updated', {
+          description: result.message || `Unlocked ${result.unlocked} achievement(s).`,
+          duration: 4000,
+        });
+
+        xboxAchs = await getXboxGameAchievements(gameId, !!selectedGame.isXbox360);
+        const newAchievementStatus: Record<string, AchievementStatus> = {};
+        xboxAchs.forEach((ach) => {
+          if (ach.achieved) {
+            newAchievementStatus[ach.id] = {
+              completed: true,
+              timestamp: unixSecondsToTimestamp(Number(ach.unlockTime ?? 0), timeFormat),
+            };
+          }
+        });
+        setAchievementStatus(prev => ({
+          ...prev,
+          [getStatusSourceKey(selectedGame.id, unlockSourcePath)]: newAchievementStatus,
+        }));
+        window.dispatchEvent(new CustomEvent('achievements-source-updated', {
+          detail: { gameId: selectedGame.id, sourcePath: unlockSourcePath },
+        }));
+      } catch (error) {
+        console.error('Error unlocking Xbox achievements:', error);
+        toast.error('Xbox unlock failed', {
+          description: getErrorMessage(error),
+          duration: 8000,
+        });
+      }
+      return;
+    }
 
     if (isRetroAchievements) {
       const removedAchievements = (allAchievements || []).filter((achievement) => {
@@ -634,6 +724,14 @@ const App: React.FC = () => {
 
 
   const handleGameSelect = (game: SteamSearchResult) => {
+    if ((game as any).source === 'xbox') {
+      setSelectedGameSourcePath(`xbox://${game.serviceConfigId || ''}`);
+      setSelectedGame(game);
+      setActiveTabId('conquistas');
+      setCurrentView('main');
+      return;
+    }
+
     if ((game as any).source === 'retroachievements') {
       setSelectedGameSourcePath('retroachievements://');
       setSelectedGame(game);

@@ -124,6 +124,7 @@
     "steamCustomTimestampWarning": "Ao desbloquear pela Steam, o horário personalizado não é aplicado. O timestamp final é definido pelos servidores da Steam.",
     "retroAchievementsCustomTimestampWarning": "Ao desbloquear pelo RetroAchievements, o horário personalizado não é aplicado. O timestamp final é definido pelos servidores do RetroAchievements.",
     "retroAchievementsWebSessionRequiredWarning": "A sessão web do RetroAchievements não está configurada. A remoção de conquistas já desbloqueadas ficará indisponível até salvar a sessão web nas configurações de Conexões.",
+    "xboxUnlockPermanentWarning": "Conquistas desbloqueadas na Xbox Live são permanentes e não podem ser removidas ou re-bloqueadas. O horário também é definido pelos servidores do Xbox.",
     "cancel": "Cancelar",
     "unlockHere": "Desbloquear Aqui",
     "existingAchievements": "{count} conquistas existentes",

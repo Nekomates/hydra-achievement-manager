@@ -3,8 +3,8 @@ import { SteamSearchResult } from '../types';
 import { useMonitoredAchievements } from '../contexts/MonitoredAchievementsContext';
 import { useI18n } from '../contexts/I18nContext';
 import { GameAchievements } from '../types';
-import { PlatinumIcon, SteamBrandIcon, HydraIcon, WarningIcon, RetroAchievementsIcon } from '../components/Icons';
-import { getGameAchievements, getRetroAchievementsRecentGames } from '../tauri-api';
+import { PlatinumIcon, SteamBrandIcon, HydraIcon, WarningIcon, RetroAchievementsIcon, XboxIcon } from '../components/Icons';
+import { getGameAchievements, getRetroAchievementsRecentGames, getXboxLibraryGames } from '../tauri-api';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -22,10 +22,11 @@ const useGameProgress = (game: GameAchievements, isContextLoading: boolean) => {
   const source = (game as any).source;
   const isSteam = source === 'steam' || source === 'both';
   const isRetroAchievements = source === 'retroachievements';
-  const isHydra = !isSteam && !isRetroAchievements;
-  const achievementsCurrent = isSteam || isRetroAchievements ? (game as any).achievementsCurrent : game.achievements.filter(a => a.achieved).length;
+  const isXbox = source === 'xbox';
+  const isHydra = !isSteam && !isRetroAchievements && !isXbox;
+  const achievementsCurrent = isSteam || isRetroAchievements || isXbox ? (game as any).achievementsCurrent : game.achievements.filter(a => a.achieved).length;
   const gameName = gameNames[gameId] || (game as any).name || gameId;
-  const hasInitialTotal = isSteam || isRetroAchievements;
+  const hasInitialTotal = isSteam || isRetroAchievements || isXbox;
   const [totalAchievements, setTotalAchievements] = useState<number | null>(hasInitialTotal ? (game as any).achievementsTotal : null);
   const [totalFetched, setTotalFetched] = useState(hasInitialTotal);
 
@@ -56,7 +57,9 @@ const useGameProgress = (game: GameAchievements, isContextLoading: boolean) => {
     id: parseInt(gameId),
     name: gameName,
     achievementsTotal: finalTotal,
-    source: isRetroAchievements ? 'retroachievements' : isHydra ? 'hydra' : 'steam',
+    source: isXbox ? 'xbox' : isRetroAchievements ? 'retroachievements' : isHydra ? 'hydra' : 'steam',
+    serviceConfigId: (game as any).serviceConfigId,
+    isXbox360: (game as any).isXbox360,
     consoleName: (game as any).consoleName,
     imageUrl: (game as any).imageUrl,
     logoUrl: (game as any).logoUrl,
@@ -67,6 +70,7 @@ const useGameProgress = (game: GameAchievements, isContextLoading: boolean) => {
     source,
     isSteam,
     isRetroAchievements,
+    isXbox,
     isHydra,
     achievementsCurrent,
     gameName,
@@ -84,11 +88,13 @@ const MonitoredGameCard: React.FC<{
 }> = ({ game, onGameSelect }) => {
   const { t } = useI18n();
   const { isLoading } = useMonitoredAchievements();
-  const { gameId, isSteam, isRetroAchievements, isHydra, achievementsCurrent, gameName, finalTotal, isCompleted, progressPercent, toSteamSearchResult, isReady } = useGameProgress(game, isLoading);
+  const { gameId, isSteam, isRetroAchievements, isXbox, isHydra, achievementsCurrent, gameName, finalTotal, isCompleted, progressPercent, toSteamSearchResult, isReady } = useGameProgress(game, isLoading);
 
   const fallbackImages = isRetroAchievements
     ? [getRetroAchievementsGameImage(game as any)]
-    : getSteamBackgroundFallbackUrls(gameId);
+    : isXbox
+      ? [(game as any).imageUrl || '']
+      : getSteamBackgroundFallbackUrls(gameId);
 
   const [imageIndex, setImageIndex] = useState(0);
   const [imageUrl, setImageUrl] = useState(fallbackImages[0]);
@@ -128,8 +134,8 @@ const MonitoredGameCard: React.FC<{
     }
   };
 
-  const SourceIcon = isRetroAchievements ? RetroAchievementsIcon : isSteam ? SteamBrandIcon : HydraIcon;
-  const sourceLabel = isRetroAchievements ? 'RetroAchievements' : isSteam ? 'Steam' : 'Hydra';
+  const SourceIcon = isXbox ? XboxIcon : isRetroAchievements ? RetroAchievementsIcon : isSteam ? SteamBrandIcon : HydraIcon;
+  const sourceLabel = isXbox ? 'Xbox' : isRetroAchievements ? 'RetroAchievements' : isSteam ? 'Steam' : 'Hydra';
 
   return (
     <GameCard
@@ -139,7 +145,7 @@ const MonitoredGameCard: React.FC<{
       backgroundFailed={backgroundFailed}
       onImageLoad={() => setIsImageLoaded(true)}
       onImageError={handleImageError}
-      steamLogoId={!isRetroAchievements ? gameId : undefined}
+      steamLogoId={!isRetroAchievements && !isXbox ? gameId : undefined}
       sourceIcon={<SourceIcon className="h-3.5 w-3.5" />}
       sourceLabel={sourceLabel}
       isCompleted={isCompleted}
@@ -165,13 +171,14 @@ const toEpochMs = (val: Date | number | undefined | null): number => {
 const GamesContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void; searchQuery: string }> = ({ onGameSelect, searchQuery }) => {
   const { t } = useI18n();
   const { games, gameNames, isLoading: isContextLoading } = useMonitoredAchievements();
-  const [platformFilter, setPlatformFilter] = useState<'all' | 'steam' | 'retroachievements' | 'local'>('all');
+  const [platformFilter, setPlatformFilter] = useState<'all' | 'steam' | 'retroachievements' | 'xbox' | 'local'>('all');
   const [retroGames, setRetroGames] = useState<GameAchievements[]>([]);
+  const [xboxGames, setXboxGames] = useState<GameAchievements[]>([]);
   const [isRetroGamesLoading, setIsRetroGamesLoading] = useState(true);
   const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: 'asc' | 'desc' }>({ key: 'recent', direction: 'desc' });
 
   const filteredAndSortedGames = React.useMemo(() => {
-    const allGames = [...games, ...retroGames];
+    const allGames = [...games, ...retroGames, ...xboxGames];
     let result = allGames.filter(game => {
       const name = (gameNames[game.gameId] || (game as any).name || '').toLowerCase();
       const query = searchQuery.toLowerCase();
@@ -180,11 +187,13 @@ const GamesContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void; 
       const source = (game as any).source;
       const isSteam = source === 'steam' || source === 'both';
       const isRetroAchievements = source === 'retroachievements';
-      const isLocal = source !== 'steam';
+      const isXbox = source === 'xbox';
+      const isLocal = source !== 'steam' && source !== 'xbox';
       const matchesPlatform =
         platformFilter === 'all' ||
         (platformFilter === 'steam' && isSteam) ||
         (platformFilter === 'retroachievements' && isRetroAchievements) ||
+        (platformFilter === 'xbox' && isXbox) ||
         (platformFilter === 'local' && isLocal && !isRetroAchievements);
 
       return matchesSearch && matchesPlatform;
@@ -225,15 +234,18 @@ const GamesContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void; 
     });
 
     return result;
-  }, [games, retroGames, gameNames, searchQuery, sortConfig, platformFilter]);
+  }, [games, retroGames, xboxGames, gameNames, searchQuery, sortConfig, platformFilter]);
 
   useEffect(() => {
     let cancelled = false;
     setIsRetroGamesLoading(true);
-    getRetroAchievementsRecentGames()
-      .then((items) => {
+    Promise.all([
+      getRetroAchievementsRecentGames().catch(() => []),
+      getXboxLibraryGames().catch(() => []),
+    ])
+      .then(([raItems, xbItems]) => {
         if (cancelled) return;
-        setRetroGames(items.map((game) => ({
+        setRetroGames(raItems.map((game) => ({
           gameId: String(game.id),
           name: game.title,
           achievements: [],
@@ -246,8 +258,20 @@ const GamesContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void; 
           imageUrl: game.imageBoxArt,
           logoUrl: game.imageIcon,
         })));
+        setXboxGames(xbItems.slice(0, 50).map((xg) => ({
+          gameId: xg.titleId,
+          name: xg.name,
+          achievements: [],
+          lastModified: xg.lastTimePlayed || 0,
+          directory: 'xbox://',
+          source: 'xbox',
+          achievementsCurrent: xg.achievementsCurrent,
+          achievementsTotal: xg.achievementsTotal,
+          imageUrl: xg.displayImage,
+          serviceConfigId: xg.serviceConfigId,
+          isXbox360: xg.isXbox360,
+        })));
       })
-      .catch(() => setRetroGames([]))
       .finally(() => {
         if (!cancelled) setIsRetroGamesLoading(false);
       });
@@ -256,10 +280,11 @@ const GamesContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void; 
     };
   }, []);
 
-  const sourceOptions: { value: 'all' | 'steam' | 'retroachievements' | 'local'; label: string; icon: React.ReactNode }[] = [
+  const sourceOptions: { value: 'all' | 'steam' | 'retroachievements' | 'xbox' | 'local'; label: string; icon: React.ReactNode }[] = [
     { value: 'all', label: 'All Sources', icon: <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg> },
     { value: 'steam', label: 'Steam', icon: <SteamBrandIcon className="h-3.5 w-3.5" /> },
     { value: 'retroachievements', label: 'RetroAchievements', icon: <RetroAchievementsIcon className="h-3.5 w-3.5" /> },
+    { value: 'xbox', label: 'Xbox', icon: <XboxIcon className="h-3.5 w-3.5" /> },
     { value: 'local', label: 'Local / Hydra', icon: <HydraIcon className="h-3.5 w-3.5" /> },
   ];
 

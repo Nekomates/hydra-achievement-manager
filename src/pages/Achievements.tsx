@@ -28,6 +28,7 @@ import UnlockModal from "../components/UnlockModal";
 import {
   getAchievementsForGameSource,
   getSteamAchievementSource,
+  getXboxGameAchievements,
 } from "../tauri-api";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -393,6 +394,8 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
         !!preferredSourcePath && preferredSourcePath.startsWith("steam://");
       const isRetroAchievementsSourceSelected =
         !!preferredSourcePath && preferredSourcePath.startsWith("retroachievements://");
+      const isXboxSourceSelected =
+        !!preferredSourcePath && preferredSourcePath.startsWith("xbox://");
       const steamAchievementSource = isSteamSourceSelected
         ? await getSteamAchievementSource()
         : null;
@@ -411,13 +414,34 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
       }
 
       try {
-        const result = await getAchievementsForGameSource(
-          game.id,
-          isSteamSourceSelected,
-          isRetroAchievementsSourceSelected,
-        );
+        const result = isXboxSourceSelected
+          ? {
+              achievements: await getXboxGameAchievements(
+                game.id.toString(),
+                !!game.isXbox360,
+              ),
+            }
+          : await getAchievementsForGameSource(
+              game.id,
+              isSteamSourceSelected,
+              isRetroAchievementsSourceSelected,
+            );
         let achievements: Achievement[] = [];
-        if (isRetroAchievementsSourceSelected) {
+        if (isXboxSourceSelected) {
+          achievements = result.achievements.map((ach: any) => ({
+            internalName: ach.id,
+            displayName: ach.name || ach.id,
+            description: ach.achieved
+              ? ach.description || ""
+              : ach.lockedDescription || ach.description || "",
+            icon: ach.icon || "",
+            iconLocked: ach.icon || "",
+            percent: ach.rarityPercentage || undefined,
+            hidden: !!ach.isSecret,
+            unlocked: !!ach.achieved,
+            unlockTime: Number(ach.unlockTime ?? 0),
+          }));
+        } else if (isRetroAchievementsSourceSelected) {
           achievements = result.achievements.map((ach: any) => ({
             internalName: ach.id,
             displayName: ach.title || ach.id,
@@ -458,7 +482,10 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
         setGameAchievements(achievements);
         achievementsCacheRef.current[sourceCacheKey] = achievements;
 
-        const shouldUseSteamStatus = isSteamSourceSelected || isRetroAchievementsSourceSelected;
+        const shouldUseSteamStatus =
+          isSteamSourceSelected ||
+          isRetroAchievementsSourceSelected ||
+          isXboxSourceSelected;
         const normalizePath = (p: string) =>
           p.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
         const normalizedPreferredPath = preferredSourcePath
@@ -703,6 +730,7 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
     timestamp: emptyTimestamp(),
   };
   const isRetroAchievementsSource = !!preferredSourcePath?.startsWith("retroachievements://");
+  const isXboxSource = !!preferredSourcePath?.startsWith("xbox://");
 
   return (
     <>
@@ -833,7 +861,7 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
                     key={ach.internalName}
                     achievement={ach}
                     status={status}
-                    showUnlockRateBar={isRetroAchievementsSource}
+                    showUnlockRateBar={isRetroAchievementsSource || isXboxSource}
                     readOnly={false}
                     onToggle={() =>
                       onAchievementToggle(
