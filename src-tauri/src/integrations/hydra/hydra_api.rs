@@ -15,9 +15,7 @@ impl HydraApi {
         let mut last_err: Option<reqwest::Error> = None;
 
         for attempt in 0..=backoff_ms.len() {
-            let mut request = client
-                .get(url)
-                .header("User-Agent", "Hydra-Achievement-Manager");
+            let mut request = client.get(url);
 
             if let Some(token) = access_token.map(str::trim).filter(|t| !t.is_empty()) {
                 request = request.header("Authorization", format!("Bearer {}", token));
@@ -56,7 +54,6 @@ impl HydraApi {
         let refresh_url = format!("{}/auth/refresh", base_url);
         let response = client
             .post(&refresh_url)
-            .header("User-Agent", "Hydra-Achievement-Manager")
             .json(&serde_json::json!({ "refreshToken": refresh_token }))
             .send()
             .await

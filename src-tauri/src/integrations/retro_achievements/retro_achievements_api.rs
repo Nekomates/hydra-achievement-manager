@@ -543,7 +543,6 @@ impl RetroAchievementsApi {
         let client = crate::utils::http::get_client()?;
         let response = client
             .post(&url)
-            .header(reqwest::header::USER_AGENT, "ProjectHAM rcheevos-runtime")
             .header(reqwest::header::ACCEPT, "application/json, text/plain, */*")
             .form(params)
             .send()
