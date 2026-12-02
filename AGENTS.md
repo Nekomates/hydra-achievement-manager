@@ -129,8 +129,9 @@ bun run sync-version
 
 - **Fonte da versão**: [src-tauri/version.json](src-tauri/version.json) contém `version` (ex.: `"1.0.7"`) e `versionDateTag` (formato `vYYYYMMDD`, ex.: `"v20261201"`).
 - Sempre que atualizar a versão, rode `bun run sync-version` para propagar para `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `src-tauri/Cargo.lock`.
-- **Workflow de Release**: [.github/workflows/release.yml](.github/workflows/release.yml) compila em paralelo para **Windows** (`nsis`, `msi`) e **Linux** (`deb`, `rpm`) usando `tauri-apps/tauri-action@v0`, gera o changelog automático do GitHub (`--generate-notes`) com título igual à tag (ex.: `v1.0.7`) e publica a Release automaticamente após os dois builds concluírem.
-- **Gatilhos**: apenas em push de tags `v*` ou execução manual (`workflow_dispatch`). Nunca roda em commits comuns na `main`.
+- **Workflow de Release**: [.github/workflows/release.yml](.github/workflows/release.yml) compila em paralelo para **Windows** (`nsis`, `msi`) e **Linux** (`deb`, `rpm`) usando `tauri-apps/tauri-action@v0`, gera a lista completa de commits no changelog com título igual à tag (ex.: `v1.0.7`) e publica a Release automaticamente após os dois builds concluírem.
+- **Workflow de Dev Build**: [.github/workflows/dev-build.yml](.github/workflows/dev-build.yml) executa somente sob demanda (`workflow_dispatch`, com opções para Windows e/ou Linux) para gerar builds de teste (`.exe`, `.msi`, `.deb`, `.rpm`) como **Artifacts** do GitHub Actions sem criar ou publicar Release.
+- **Gatilhos**: `release.yml` roda apenas em push de tags `v*` ou execução manual; `dev-build.yml` roda apenas via `workflow_dispatch`. Nenhum dos dois roda em commits comuns na `main`.
 
 > **Regra importante para agentes:** **NUNCA** crie tags (`git tag v*`), altere versão em `version.json`, dispare builds de release ou dê `git push` para gerar release por conta própria — faça isso **somente quando o usuário pedir explicitamente**.
 
