@@ -15,27 +15,43 @@ on:
         default: true
 
 jobs:
-  build-dev:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - id: windows
-            platform: windows-latest
-            bundles: nsis,msi
-            artifact_paths: |
-              src-tauri/target/release/bundle/nsis/*.exe
-              src-tauri/target/release/bundle/msi/*.msi
-          - id: linux
-            platform: ubuntu-22.04
-            bundles: deb,rpm
-            artifact_paths: |
-              src-tauri/target/release/bundle/deb/*.deb
-              src-tauri/target/release/bundle/rpm/*.rpm
+  build-windows:
+    if: ${{ inputs.windows }}
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-    if: ${{ (matrix.id == 'windows' && inputs.windows) || (matrix.id == 'linux' && inputs.linux) }}
-    runs-on: ${{ matrix.platform }}
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
 
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install frontend dependencies
+        run: bun install
+
+      - name: Build Tauri Windows bundles
+        run: bun run tauri:build -- --bundles nsis,msi
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: project-ham-dev-windows
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/msi/*.msi
+          retention-days: 14
+          if-no-files-found: error
+
+  build-linux:
+    if: ${{ inputs.linux }}
+    runs-on: ubuntu-22.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -52,7 +68,6 @@ jobs:
           workspaces: src-tauri
 
       - name: Install Linux dependencies
-        if: matrix.platform == 'ubuntu-22.04'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -70,13 +85,15 @@ jobs:
       - name: Install frontend dependencies
         run: bun install
 
-      - name: Build Tauri bundles
-        run: bun run tauri:build -- --bundles ${{ matrix.bundles }}
+      - name: Build Tauri Linux bundles
+        run: bun run tauri:build -- --bundles deb,rpm
 
-      - name: Upload build artifacts
+      - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: project-ham-dev-${{ matrix.id }}
-          path: ${{ matrix.artifact_paths }}
+          name: project-ham-dev-linux
+          path: |
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/rpm/*.rpm
           retention-days: 14
           if-no-files-found: error
