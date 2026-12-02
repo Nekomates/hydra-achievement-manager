@@ -410,22 +410,19 @@ const App: React.FC = () => {
     });
   };
 
-  const handleGlobalUnlock = async (mode: UnlockMode, customTimestamp: Timestamp | null, path: string, allAchievements?: Achievement[]) => {
+  const handleGlobalUnlock = async (
+    mode: UnlockMode,
+    customTimestamp: Timestamp | null,
+    path: string,
+    allAchievements?: Achievement[],
+    selectionOrder?: string[]
+  ) => {
     if (!selectedGame) return;
     const gameId = selectedGame.id.toString();
     const isSteam = path.startsWith('steam://');
     const isRetroAchievements = path.startsWith('retroachievements://');
     const isXbox = path.startsWith('xbox://');
     const unlockSourcePath = isSteam ? 'steam://' : path;
-
-    const generateTimestamp = (): Timestamp => {
-      const date = mode === 'current' ? new Date() : (
-        mode === 'custom' ? new Date() : // fallback
-          new Date(Date.now() - Math.random() * 365 * 24 * 60 * 60 * 1000)
-      );
-
-      return dateToTimestamp(date, timeFormat);
-    };
 
     // Prepare achievements data.
     // When a game has no existing achievements.ini, selections are often tracked under
@@ -441,29 +438,68 @@ const App: React.FC = () => {
         .map((key) => achievementStatus[key])
         .find((bucket) => bucket && Object.keys(bucket).length > 0) || {};
 
-    const achievements = (isSteam && allAchievements)
+    const selectionRank = new Map<string, number>();
+    (selectionOrder || []).forEach((name, idx) => {
+      if (!selectionRank.has(name)) selectionRank.set(name, idx);
+    });
+
+    const rawAchievements = (isSteam && allAchievements)
       ? allAchievements.flatMap(ach => {
         const status = gameStatuses[ach.internalName];
         if (!status) return [];
-        const hasEmptyTimestamp = isTimestampEmpty(status.timestamp);
-
         return [{
           name: ach.internalName,
           completed: status.completed,
-          timestamp: (status.completed && hasEmptyTimestamp) ? generateTimestamp() : status.timestamp,
+          timestamp: status.timestamp,
+          needsTimestamp: status.completed && isTimestampEmpty(status.timestamp),
         }];
       })
       : Object.entries(gameStatuses)
-        .filter(([, status]: [string, AchievementStatus]) => status.completed) // Only include completed achievements for non-steam
-        .map(([name, status]: [string, AchievementStatus]) => {
-          const hasEmptyTimestamp = isTimestampEmpty(status.timestamp);
+        .filter(([, status]: [string, AchievementStatus]) => status.completed)
+        .map(([name, status]: [string, AchievementStatus]) => ({
+          name,
+          completed: status.completed,
+          timestamp: status.timestamp,
+          needsTimestamp: isTimestampEmpty(status.timestamp),
+        }));
 
-          return {
-            name,
-            completed: status.completed,
-            timestamp: hasEmptyTimestamp ? generateTimestamp() : status.timestamp,
-          };
-        });
+    rawAchievements.sort((a, b) => {
+      const rankA = selectionRank.get(a.name) ?? Number.MAX_SAFE_INTEGER;
+      const rankB = selectionRank.get(b.name) ?? Number.MAX_SAFE_INTEGER;
+      return rankA - rankB;
+    });
+
+    const pendingCount = rawAchievements.filter((a) => a.needsTimestamp).length;
+    const nowMs = Date.now();
+    const randomDates = mode === 'random' && pendingCount > 0
+      ? Array.from({ length: pendingCount }, () => nowMs - Math.random() * 365 * 24 * 60 * 60 * 1000)
+          .sort((a, b) => a - b)
+      : [];
+
+    let pendingIdx = 0;
+    const achievements = rawAchievements.map((item) => {
+      if (!item.needsTimestamp) {
+        return {
+          name: item.name,
+          completed: item.completed,
+          timestamp: item.timestamp,
+        };
+      }
+      const idx = pendingIdx++;
+      let timestamp: Timestamp;
+      if (mode === 'custom' && customTimestamp && !isTimestampEmpty(customTimestamp)) {
+        timestamp = customTimestamp;
+      } else if (mode === 'random') {
+        timestamp = dateToTimestamp(new Date(randomDates[idx] ?? nowMs), timeFormat);
+      } else {
+        timestamp = dateToTimestamp(new Date(nowMs + idx * 1000), timeFormat);
+      }
+      return {
+        name: item.name,
+        completed: item.completed,
+        timestamp,
+      };
+    });
     const unlockedCount = achievements.filter((a) => a.completed).length;
 
     if (isXbox) {

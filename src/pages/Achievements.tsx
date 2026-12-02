@@ -52,6 +52,7 @@ const AchievementCard: React.FC<{
   onTimestampChange: (field: keyof Timestamp, value: string) => void;
   onTimestampClear: () => void;
   showUnlockRateBar?: boolean;
+  selectionIndex?: number;
   readOnly?: boolean;
 }> = ({
   achievement,
@@ -60,6 +61,7 @@ const AchievementCard: React.FC<{
   onTimestampChange,
   onTimestampClear,
   showUnlockRateBar = false,
+  selectionIndex,
   readOnly,
 }) => {
   const isCompleted = readOnly || status.completed;
@@ -159,6 +161,11 @@ const AchievementCard: React.FC<{
             </h3>
 
             <div className="flex shrink-0 items-center gap-1.5">
+              {selectionIndex != null && selectionIndex > 0 && (
+                <span className="inline-flex h-5 items-center rounded-md bg-primary/15 px-1.5 text-[11px] font-medium tabular-nums text-primary">
+                  #{selectionIndex}
+                </span>
+              )}
               <div
                 className={`inline-flex h-5 items-center overflow-hidden rounded-md transition-colors duration-150 ${
                   isCompleted ? "bg-secondary/90" : "bg-secondary/50"
@@ -269,6 +276,7 @@ interface AchievementsContentProps {
     customTimestamp: Timestamp | null,
     path: string,
     allAchievements?: Achievement[],
+    selectionOrder?: string[],
   ) => void;
   onExportStart: () => void;
   onAchievementStatusUpdate: (
@@ -293,11 +301,12 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
 }) => {
   const { t } = useI18n();
   const { games: monitoredGames } = useMonitoredAchievements();
-  const [sortType, setSortType] = useState<"alphabetical" | "unlockTime">(
-    "alphabetical",
-  );
+  const [sortType, setSortType] = useState<
+    "alphabetical" | "percent" | "unlockTime" | "selectionOrder"
+  >("alphabetical");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [statusFilter, setStatusFilter] = useState<"all" | "unlocked" | "locked">("all");
+  const [selectionOrder, setSelectionOrder] = useState<string[]>([]);
   const [unlockMode, setUnlockMode] = useState<UnlockMode>("current");
   const [customTimestamp, setCustomTimestamp] = useState<Timestamp>({
     day: "",
@@ -321,10 +330,26 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
       )
     : false;
 
+  useEffect(() => {
+    setSelectionOrder([]);
+  }, [game?.id, preferredSourcePath]);
+
+  const handleToggleWithOrder = (internalName: string, currentlyCompleted: boolean) => {
+    if (!game) return;
+    setSelectionOrder((prev) => {
+      if (currentlyCompleted) {
+        return prev.filter((name) => name !== internalName);
+      }
+      return prev.includes(internalName) ? prev : [...prev, internalName];
+    });
+    onAchievementToggle(game.id, internalName, preferredSourcePath);
+  };
+
   const toggleAllAchievements = () => {
     if (!game) return;
     const allNames = gameAchievements.map((ach) => ach.internalName);
     if (hasSelected) {
+      setSelectionOrder([]);
       allNames.forEach((name) => {
         onAchievementStatusUpdate(
           game.id,
@@ -337,6 +362,7 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
         );
       });
     } else {
+      setSelectionOrder(filteredAchievements.map((ach) => ach.internalName));
       allNames.forEach((name) => {
         onAchievementStatusUpdate(
           game.id,
@@ -672,6 +698,11 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
       );
     }
 
+    const selectionRank = new Map<string, number>();
+    selectionOrder.forEach((name, idx) => {
+      selectionRank.set(name, idx);
+    });
+
     result.sort((a, b) => {
       if (sortType === "alphabetical") {
         const valA = a.displayName.toLowerCase();
@@ -679,6 +710,27 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
         return sortDirection === "asc"
           ? valA.localeCompare(valB)
           : valB.localeCompare(valA);
+      } else if (sortType === "percent") {
+        const pctA = a.percent;
+        const pctB = b.percent;
+        if (pctA == null && pctB == null) {
+          return a.displayName.localeCompare(b.displayName);
+        }
+        if (pctA == null) return 1;
+        if (pctB == null) return -1;
+        if (pctA === pctB) {
+          return a.displayName.localeCompare(b.displayName);
+        }
+        return sortDirection === "asc" ? pctA - pctB : pctB - pctA;
+      } else if (sortType === "selectionOrder") {
+        const rankA = selectionRank.get(a.internalName);
+        const rankB = selectionRank.get(b.internalName);
+        if (rankA == null && rankB == null) {
+          return a.displayName.localeCompare(b.displayName);
+        }
+        if (rankA == null) return 1;
+        if (rankB == null) return -1;
+        return sortDirection === "asc" ? rankA - rankB : rankB - rankA;
       } else {
         const statusA = achievementStatus[game.id]?.[a.internalName];
         const statusB = achievementStatus[game.id]?.[b.internalName];
@@ -712,12 +764,13 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
     sortType,
     sortDirection,
     achievementStatus,
+    selectionOrder,
     game?.id,
     getTimestampValue,
   ]);
 
   const handleUnlockConfirm = (path: string) => {
-    onGlobalUnlock(unlockMode, customTimestamp, path, gameAchievements);
+    onGlobalUnlock(unlockMode, customTimestamp, path, gameAchievements, selectionOrder);
     setIsUnlockModalOpen(false);
   };
 
@@ -774,7 +827,20 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
               }}
             />
             <FilterSortItem
-              label="Time"
+              label="%"
+              active={sortType === "percent"}
+              direction={sortDirection}
+              onClick={() => {
+                if (sortType === "percent") {
+                  setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
+                } else {
+                  setSortType("percent");
+                  setSortDirection("desc");
+                }
+              }}
+            />
+            <FilterSortItem
+              label="Unlock order"
               active={sortType === "unlockTime"}
               direction={sortDirection}
               onClick={() => {
@@ -782,6 +848,19 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
                   setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
                 } else {
                   setSortType("unlockTime");
+                  setSortDirection("asc");
+                }
+              }}
+            />
+            <FilterSortItem
+              label="Selection order"
+              active={sortType === "selectionOrder"}
+              direction={sortDirection}
+              onClick={() => {
+                if (sortType === "selectionOrder") {
+                  setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
+                } else {
+                  setSortType("selectionOrder");
                   setSortDirection("asc");
                 }
               }}
@@ -856,19 +935,17 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
                         timestamp: unixSecondsToTimestamp(Number(ach.unlockTime ?? 0), timeFormat),
                       }
                     : defaultStatus);
+                const selectionIdx = selectionOrder.indexOf(ach.internalName);
                 return (
                   <AchievementCard
                     key={ach.internalName}
                     achievement={ach}
                     status={status}
                     showUnlockRateBar={isRetroAchievementsSource || isXboxSource}
+                    selectionIndex={status.completed && selectionIdx >= 0 ? selectionIdx + 1 : undefined}
                     readOnly={false}
                     onToggle={() =>
-                      onAchievementToggle(
-                        game.id,
-                        ach.internalName,
-                        preferredSourcePath,
-                      )
+                      handleToggleWithOrder(ach.internalName, status.completed)
                     }
                     onTimestampChange={(field, value) =>
                       onTimestampChange(
