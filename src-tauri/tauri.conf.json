@@ -24,7 +24,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://store.steampowered.com https://hydra-api-us-east-1.losbroxas.org https://retroachievements.org https://api.github.com; img-src 'self' https://*.steamstatic.com https://media.retroachievements.org https://*.xboxlive.com https://*.s-microsoft.com data:; font-src 'self'; object-src 'none'; frame-src 'none'"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://store.steampowered.com https://hydra-api-us-east-1.losbroxas.org https://retroachievements.org https://api.github.com; img-src 'self' https://*.steamstatic.com https://media.retroachievements.org https://*.xboxlive.com https://*.xbox.com https://*.s-microsoft.com https://*.microsoft.com https://*.akamaized.net https://flagsapi.com data:; font-src 'self'; object-src 'none'; frame-src 'none'"
     }
   },
   "bundle": {

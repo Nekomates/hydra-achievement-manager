@@ -18,6 +18,20 @@ impl XboxApi {
             .context("Failed to build Xbox HTTP client")
     }
 
+    /// Upgrade legacy `http://` Xbox CDN URLs to `https://` so Tauri's CSP allows them.
+    fn normalize_image_url(url: &str) -> String {
+        let trimmed = url.trim();
+        if let Some(rest) = trimmed.strip_prefix("http://images-eds.xboxlive.com/") {
+            format!("https://images-eds-ssl.xboxlive.com/{rest}")
+        } else if let Some(rest) = trimmed.strip_prefix("http://dlassets.xboxlive.com/") {
+            format!("https://dlassets-ssl.xboxlive.com/{rest}")
+        } else if let Some(rest) = trimmed.strip_prefix("http://") {
+            format!("https://{rest}")
+        } else {
+            trimmed.to_string()
+        }
+    }
+
     fn parse_rfc3339_unix(s: Option<&str>) -> Option<i64> {
         let raw = s?.trim();
         if raw.is_empty() || raw.starts_with("0001-01-01") {
@@ -74,7 +88,7 @@ impl XboxApi {
                     "Gamertag" => gamertag = val.to_string(),
                     "Gamerscore" => gamerscore = val.parse::<u64>().unwrap_or(0),
                     "GameDisplayPicRaw" if !val.is_empty() => {
-                        gamerpic_url = Some(val.to_string());
+                        gamerpic_url = Some(Self::normalize_image_url(val));
                     }
                     "AccountTier" if !val.is_empty() => {
                         account_tier = Some(val.to_string());
@@ -186,8 +200,9 @@ impl XboxApi {
             let display_image = item
                 .get("displayImage")
                 .and_then(Value::as_str)
+                .map(str::trim)
                 .filter(|s| !s.is_empty())
-                .map(|s| s.to_string());
+                .map(Self::normalize_image_url);
             let last_time_played = Self::parse_rfc3339_unix(
                 item.get("titleHistory")
                     .and_then(|h| h.get("lastTimePlayed"))
@@ -334,8 +349,9 @@ impl XboxApi {
                 .and_then(|m| m.first())
                 .and_then(|m| m.get("url"))
                 .and_then(Value::as_str)
-                .unwrap_or("")
-                .to_string();
+                .filter(|s| !s.trim().is_empty())
+                .map(Self::normalize_image_url)
+                .unwrap_or_default();
 
             let progression = item.get("progression");
             let unlock_time = if achieved {
