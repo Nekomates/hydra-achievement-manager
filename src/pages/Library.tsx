@@ -190,7 +190,22 @@ const LibraryContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void
   const [sourceFilter, setSourceFilter] = useState<LibrarySourceFilter>('all');
   const [hideInstalled, setHideInstalled] = useState(false);
   const [hideNotInstalled, setHideNotInstalled] = useState(false);
-  const [hideZeroAchievements, setHideZeroAchievements] = useState(false);
+  const [hideZeroAchievements, setHideZeroAchievements] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('hide_zero_achievements') !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const toggleHideZeroAchievements = () => {
+    setHideZeroAchievements((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('hide_zero_achievements', String(next));
+      } catch { /* ignore */ }
+      return next;
+    });
+  };
   useEffect(() => {
     if (loadedRef.current) return;
     loadedRef.current = true;
@@ -376,7 +391,7 @@ const LibraryContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void
       if (hideNotInstalled && !isInstalled) { hidden++; return false; }
 
       // Zero achievements filter
-      if (hideZeroAchievements && game.achievementsTotal === 0) { hidden++; return false; }
+      if (hideZeroAchievements && (game.achievementsTotal ?? 0) <= 0) { hidden++; return false; }
 
       return true;
     });
@@ -527,7 +542,7 @@ const LibraryContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void
         <FilterSection label="Status" defaultOpen>
           <FilterCheckboxItem label={t('libraryPage.installed')} checked={!hideInstalled} onChange={() => setHideInstalled(!hideInstalled)} count={libraryGames.filter(g => g.installed === true).length} />
           <FilterCheckboxItem label={t('libraryPage.notInstalled')} checked={!hideNotInstalled} onChange={() => setHideNotInstalled(!hideNotInstalled)} count={libraryGames.filter(g => g.installed === false).length} />
-          <FilterCheckboxItem label="No achievements" checked={!hideZeroAchievements} onChange={() => setHideZeroAchievements(!hideZeroAchievements)} count={libraryGames.filter(g => g.achievementsTotal === 0).length} />
+          <FilterCheckboxItem label="No achievements" checked={!hideZeroAchievements} onChange={toggleHideZeroAchievements} count={enrichedLibraryGames.filter(g => (g.achievementsTotal ?? 0) <= 0).length} />
         </FilterSection>
         <div className="h-px bg-border mx-1" />
         <FilterSection label="Sort" defaultOpen>

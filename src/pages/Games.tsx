@@ -14,7 +14,7 @@ import {
 } from '@/lib/steam-assets';
 import { GameCard } from '@/components/GameCard';
 import { getRetroAchievementsGameImage } from '@/lib/retro-achievements-assets';
-import { TitleBarFilterMenu, FilterSection, FilterRadioItem, FilterSortItem } from '@/components/TitleBarFilterMenu';
+import { TitleBarFilterMenu, FilterSection, FilterRadioItem, FilterCheckboxItem, FilterSortItem } from '@/components/TitleBarFilterMenu';
 
 const useGameProgress = (game: GameAchievements, isContextLoading: boolean) => {
   const { gameNames } = useMonitoredAchievements();
@@ -175,11 +175,40 @@ const GamesContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void; 
   const [retroGames, setRetroGames] = useState<GameAchievements[]>([]);
   const [xboxGames, setXboxGames] = useState<GameAchievements[]>([]);
   const [isRetroGamesLoading, setIsRetroGamesLoading] = useState(true);
+  const [hideZeroAchievements, setHideZeroAchievements] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('hide_zero_achievements') !== 'false';
+    } catch {
+      return true;
+    }
+  });
   const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: 'asc' | 'desc' }>({ key: 'recent', direction: 'desc' });
 
+  const toggleHideZeroAchievements = () => {
+    setHideZeroAchievements((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('hide_zero_achievements', String(next));
+      } catch { /* ignore */ }
+      return next;
+    });
+  };
+
+  const getTotalAchievements = (game: GameAchievements): number =>
+    Number((game as any).achievementsTotal ?? (game as any).totalAchievements ?? game.achievements?.length ?? 0);
+
+  const allLoadedGames = React.useMemo(
+    () => [...games, ...retroGames, ...xboxGames],
+    [games, retroGames, xboxGames],
+  );
+
+  const zeroAchievementsCount = React.useMemo(
+    () => allLoadedGames.filter((g) => getTotalAchievements(g) <= 0).length,
+    [allLoadedGames],
+  );
+
   const filteredAndSortedGames = React.useMemo(() => {
-    const allGames = [...games, ...retroGames, ...xboxGames];
-    let result = allGames.filter(game => {
+    let result = allLoadedGames.filter(game => {
       const name = (gameNames[game.gameId] || (game as any).name || '').toLowerCase();
       const query = searchQuery.toLowerCase();
       const matchesSearch = name.includes(query) || game.gameId.includes(query);
@@ -195,6 +224,10 @@ const GamesContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void; 
         (platformFilter === 'retroachievements' && isRetroAchievements) ||
         (platformFilter === 'xbox' && isXbox) ||
         (platformFilter === 'local' && isLocal && !isRetroAchievements);
+
+      if (hideZeroAchievements && getTotalAchievements(game) <= 0) {
+        return false;
+      }
 
       return matchesSearch && matchesPlatform;
     });
@@ -234,7 +267,7 @@ const GamesContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void; 
     });
 
     return result;
-  }, [games, retroGames, xboxGames, gameNames, searchQuery, sortConfig, platformFilter]);
+  }, [allLoadedGames, gameNames, searchQuery, sortConfig, platformFilter, hideZeroAchievements]);
 
   useEffect(() => {
     let cancelled = false;
@@ -303,6 +336,15 @@ const GamesContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void; 
               onChange={() => setPlatformFilter(option.value)}
             />
           ))}
+        </FilterSection>
+        <div className="h-px bg-border mx-1" />
+        <FilterSection label="Status" defaultOpen>
+          <FilterCheckboxItem
+            label="No achievements"
+            checked={!hideZeroAchievements}
+            onChange={toggleHideZeroAchievements}
+            count={zeroAchievementsCount}
+          />
         </FilterSection>
         <div className="h-px bg-border mx-1" />
         <FilterSection label="Sort" defaultOpen>

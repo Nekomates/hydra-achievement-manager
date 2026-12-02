@@ -109,7 +109,7 @@ export const SearchContent: React.FC<SearchContentProps> = ({ onGameSelect, sear
 
   const { filteredResults, hiddenCount } = useMemo(() => {
     const hidden = results.filter((game) => {
-      if (hideZeroAchievements && game.achievementsTotal === 0) return true;
+      if (hideZeroAchievements && (game.achievementsTotal ?? 0) <= 0) return true;
       const name = game.name.toLowerCase();
       for (const tag of nameFilters) {
         if (hideFilters[tag] && name.includes(tag.toLowerCase())) return true;

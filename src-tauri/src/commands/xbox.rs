@@ -318,8 +318,10 @@ pub async fn get_xbox_library_games(app_handle: AppHandle) -> Result<Vec<XboxGam
         for game in &mut games {
             let cache_key = format!("xbox:{}", game.title_id);
             if let Some(cached) = cache.games.get(&cache_key) {
-                if game.achievements_total == 0 {
-                    game.achievements_total = cached.achievements_total.unwrap_or(0) as u32;
+                if let Some(cached_total) = cached.achievements_total {
+                    if game.achievements_total == 0 || (cached_total == 0 && game.achievements_current == 0) {
+                        game.achievements_total = cached_total as u32;
+                    }
                 }
                 if game.achievements_current == 0 {
                     game.achievements_current = cached.achievements_current.unwrap_or(0) as u32;
@@ -396,14 +398,12 @@ pub async fn get_xbox_game_achievements(
     })
     .await?;
 
-    if !achs.is_empty() {
-        let total = achs.len();
-        let current = achs.iter().filter(|a| a.achieved).count();
-        let _ = CacheManager::update_games_counts_batch(
-            &app_handle,
-            &[(format!("xbox:{}", title_id), Some(total), Some(current))],
-        );
-    }
+    let total = achs.len();
+    let current = achs.iter().filter(|a| a.achieved).count();
+    let _ = CacheManager::update_games_counts_batch(
+        &app_handle,
+        &[(format!("xbox:{}", title_id), Some(total), Some(current))],
+    );
 
     Ok(achs)
 }
