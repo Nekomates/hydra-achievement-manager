@@ -578,5 +578,25 @@
       "privacyTitle": "Privacidade Local",
       "privacyDesc": "Suas chaves e preferências ficam armazenadas com segurança no dispositivo."
     }
+  },
+  "filters": {
+    "source": "Fonte",
+    "allSources": "Todas as fontes",
+    "localHydra": "Local / Hydra",
+    "status": "Status",
+    "hideZeroAchievements": "Ocultar 0 conquistas",
+    "sort": "Ordenar",
+    "sortName": "Nome",
+    "sortProgress": "Progresso",
+    "sortPlaytime": "Tempo de jogo",
+    "sortLastPlayed": "Jogado por último",
+    "sortAlphabetical": "A-Z",
+    "sortPercent": "% Global",
+    "sortUnlockOrder": "Ordem de liberação",
+    "actions": "Ações",
+    "unlockInSelectionOrder": "Desbloquear na ordem selecionada",
+    "exclusions": "Exclusões",
+    "platform": "Plataforma",
+    "gamesHidden": "jogos ocultos"
   }
 }

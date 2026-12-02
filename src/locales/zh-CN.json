@@ -229,5 +229,25 @@
       "customDirectoriesTitle": "自定义目录",
       "customDirectoriesDesc": "添加自定义文件夹并为您的游戏配置检测预设。"
     }
+  },
+  "filters": {
+    "source": "来源",
+    "allSources": "全部来源",
+    "localHydra": "本地 / Hydra",
+    "status": "状态",
+    "hideZeroAchievements": "隐藏 0 成就",
+    "sort": "排序",
+    "sortName": "名称",
+    "sortProgress": "进度",
+    "sortPlaytime": "游戏时间",
+    "sortLastPlayed": "最近游玩",
+    "sortAlphabetical": "A-Z",
+    "sortPercent": "全球解锁率 %",
+    "sortUnlockOrder": "解锁顺序",
+    "actions": "操作",
+    "unlockInSelectionOrder": "按选择顺序解锁",
+    "exclusions": "排除项",
+    "platform": "平台",
+    "gamesHidden": "个游戏已隐藏"
   }
 }

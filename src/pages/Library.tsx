@@ -67,7 +67,7 @@ const formatLastPlayed = (timestamp: number | undefined): string => {
   return `${Math.floor(diffDays / 365)} years ago`;
 };
 
-const LibraryGameCard: React.FC<{
+const LibraryGameCardInner: React.FC<{
   game: SteamLibraryGame;
   onGameSelect: (game: SteamSearchResult) => void;
 }> = ({ game, onGameSelect }) => {
@@ -164,6 +164,8 @@ const LibraryGameCard: React.FC<{
     />
   );
 };
+
+const LibraryGameCard = React.memo(LibraryGameCardInner);
 
 const sourceOptions: { value: LibrarySourceFilter; label: string; icon: React.ReactNode }[] = [
   { value: 'all', label: 'All Sources', icon: <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg> },
@@ -498,12 +500,6 @@ const LibraryContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void
     const container = scrollRef.current;
     if (!container || filteredGames.length === 0) return;
 
-    const getElTop = (el: Element) => {
-      const containerRect = container.getBoundingClientRect();
-      const elRect = el.getBoundingClientRect();
-      return elRect.top - containerRect.top + container.scrollTop;
-    };
-
     let ticking = false;
     let lastScrollTop = container.scrollTop;
     const onScroll = () => {
@@ -515,35 +511,43 @@ const LibraryContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void
         const scrollTop = container.scrollTop;
         const goingDown = scrollTop >= lastScrollTop;
         lastScrollTop = scrollTop;
-        const viewH = container.clientHeight;
-        const scrollBottom = scrollTop + viewH;
+        const targetY = goingDown ? scrollTop + container.clientHeight : scrollTop;
 
-        if (goingDown) {
-          let lastVisible: string | null = null;
-          for (const game of filteredGames) {
-            const el = gameRefs.current.get(game.gameId)
-              || scrollRef.current?.querySelector(`[data-alpha-ref="${game.gameId}"]`);
-            if (!el) continue;
-            const elTop = getElTop(el);
-            if (elTop <= scrollBottom) {
-              const letter = getGameLetter(game) === '#' ? '0-9' : getGameLetter(game);
-              if (lastVisible !== letter) lastVisible = letter;
+        // Binary search in O(log N) using offsetTop instead of scanning every card with getBoundingClientRect.
+        let lo = 0;
+        let hi = filteredGames.length - 1;
+        let bestIdx = 0;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          const el = gameRefs.current.get(filteredGames[mid].gameId);
+          if (!el) {
+            lo = mid + 1;
+            continue;
+          }
+          const top = el.offsetTop;
+          if (goingDown) {
+            if (top <= targetY) {
+              bestIdx = mid;
+              lo = mid + 1;
+            } else {
+              hi = mid - 1;
+            }
+          } else {
+            const bottom = top + el.offsetHeight;
+            if (bottom >= targetY) {
+              bestIdx = mid;
+              hi = mid - 1;
+            } else {
+              lo = mid + 1;
             }
           }
-          if (lastVisible) setActiveAlphaChar(lastVisible);
-        } else {
-          for (const game of filteredGames) {
-            const el = gameRefs.current.get(game.gameId)
-              || scrollRef.current?.querySelector(`[data-alpha-ref="${game.gameId}"]`);
-            if (!el) continue;
-            const elTop = getElTop(el);
-            const elBottom = elTop + (el as HTMLElement).offsetHeight;
-            if (elBottom >= scrollTop) {
-              const letter = getGameLetter(game) === '#' ? '0-9' : getGameLetter(game);
-              setActiveAlphaChar(letter);
-              return;
-            }
-          }
+        }
+
+        const matchedGame = filteredGames[bestIdx];
+        if (matchedGame) {
+          const raw = getGameLetter(matchedGame);
+          const letter = raw === '#' ? '0-9' : raw;
+          setActiveAlphaChar((prev) => (prev === letter ? prev : letter));
         }
       });
     };
@@ -559,13 +563,13 @@ const LibraryContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void
         open={filterOpen}
         onOpenChange={setFilterOpen}
       >
-        <FilterSection label="Source" defaultOpen>
+        <FilterSection label={t('filters.source')} defaultOpen>
           {sourceOptions.map((option) => (
             <FilterRadioItem
               key={option.value}
               name="library-source"
               value={option.value}
-              label={option.label}
+              label={option.value === 'all' ? t('filters.allSources') : option.label}
               icon={option.icon}
               checked={sourceFilter === option.value}
               onChange={() => setSourceFilter(option.value)}
@@ -574,17 +578,17 @@ const LibraryContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void
           ))}
         </FilterSection>
         <div className="h-px bg-border mx-1" />
-        <FilterSection label="Status" defaultOpen>
+        <FilterSection label={t('filters.status')} defaultOpen>
           <FilterCheckboxItem label={t('libraryPage.installed')} checked={!hideInstalled} onChange={() => setHideInstalled(!hideInstalled)} count={libraryGames.filter(g => g.installed === true).length} />
           <FilterCheckboxItem label={t('libraryPage.notInstalled')} checked={!hideNotInstalled} onChange={() => setHideNotInstalled(!hideNotInstalled)} count={libraryGames.filter(g => g.installed === false).length} />
-          <FilterCheckboxItem label="No achievements" checked={!hideZeroAchievements} onChange={toggleHideZeroAchievements} count={enrichedLibraryGames.filter(g => (g.achievementsTotal ?? 0) <= 0).length} />
+          <FilterCheckboxItem label={t('filters.hideZeroAchievements')} checked={hideZeroAchievements} onChange={toggleHideZeroAchievements} count={enrichedLibraryGames.filter(g => (g.achievementsTotal ?? 0) <= 0).length} />
         </FilterSection>
         <div className="h-px bg-border mx-1" />
-        <FilterSection label="Sort" defaultOpen>
+        <FilterSection label={t('filters.sort')} defaultOpen>
           {(['name', 'playtime', 'last_played'] as SortKey[]).map((key) => (
             <FilterSortItem
               key={key}
-              label={key === 'name' ? 'Name' : key === 'playtime' ? 'Playtime' : 'Last played'}
+              label={key === 'name' ? t('filters.sortName') : key === 'playtime' ? t('filters.sortPlaytime') : t('filters.sortLastPlayed')}
               active={sortConfig.key === key}
               direction={sortConfig.direction}
               onClick={() => setSortConfig(current => ({ key, direction: current.key === key && current.direction === 'asc' ? 'desc' : 'asc' }))}
@@ -594,7 +598,7 @@ const LibraryContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void
       </TitleBarFilterMenu>
 
       <div className="flex-grow flex overflow-hidden pb-4 gap-2">
-        <div ref={scrollRef} className="flex-1 overflow-y-auto no-scrollbar">
+        <div ref={scrollRef} className="relative flex-1 overflow-y-auto no-scrollbar">
         {isLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-6 pt-2 pb-5 overflow-visible">
             {Array.from({ length: 12 }).map((_, i) => (
@@ -619,7 +623,11 @@ const LibraryContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void
             {filteredGames.map(game => (
               <div
                 key={game.gameId}
-                ref={(el) => { if (el) gameRefs.current.set(game.gameId, el); }}
+                className="[content-visibility:auto] [contain-intrinsic-size:auto_180px]"
+                ref={(el) => {
+                  if (el) gameRefs.current.set(game.gameId, el);
+                  else gameRefs.current.delete(game.gameId);
+                }}
               >
                 <LibraryGameCard
                   game={game}

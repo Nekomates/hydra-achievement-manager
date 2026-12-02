@@ -229,5 +229,25 @@
       "customDirectoriesTitle": "Користувацькі каталоги",
       "customDirectoriesDesc": "Додайте власні папки та налаштуйте пресети виявлення для ваших ігор."
     }
+  },
+  "filters": {
+    "source": "Джерело",
+    "allSources": "Усі джерела",
+    "localHydra": "Локальні / Hydra",
+    "status": "Статус",
+    "hideZeroAchievements": "Приховати з 0 досягнень",
+    "sort": "Сортування",
+    "sortName": "Назва",
+    "sortProgress": "Прогрес",
+    "sortPlaytime": "Час у грі",
+    "sortLastPlayed": "Останній запуск",
+    "sortAlphabetical": "А-Я / A-Z",
+    "sortPercent": "% Гравців",
+    "sortUnlockOrder": "Порядок отримання",
+    "actions": "Дії",
+    "unlockInSelectionOrder": "Відкривати в порядку вибору",
+    "exclusions": "Виключення",
+    "platform": "Платформа",
+    "gamesHidden": "ігор приховано"
   }
 }

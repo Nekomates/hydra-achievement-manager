@@ -229,5 +229,25 @@
       "customDirectoriesTitle": "Niestandardowe katalogi",
       "customDirectoriesDesc": "Dodaj niestandardowe foldery i skonfiguruj presety wykrywania dla swoich gier."
     }
+  },
+  "filters": {
+    "source": "Źródło",
+    "allSources": "Wszystkie źródła",
+    "localHydra": "Lokalne / Hydra",
+    "status": "Status",
+    "hideZeroAchievements": "Ukryj 0 osiągnięć",
+    "sort": "Sortuj",
+    "sortName": "Nazwa",
+    "sortProgress": "Postęp",
+    "sortPlaytime": "Czas gry",
+    "sortLastPlayed": "Ostatnio grane",
+    "sortAlphabetical": "A-Z",
+    "sortPercent": "% Globalny",
+    "sortUnlockOrder": "Kolejność odblokowania",
+    "actions": "Akcje",
+    "unlockInSelectionOrder": "Odblokuj w kolejności wyboru",
+    "exclusions": "Wykluczenia",
+    "platform": "Platforma",
+    "gamesHidden": "ukrytych gier"
   }
 }

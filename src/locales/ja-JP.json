@@ -229,5 +229,25 @@
       "customDirectoriesTitle": "カスタムディレクトリ",
       "customDirectoriesDesc": "カスタムフォルダを追加して、ゲームの検出プリセットを設定します。"
     }
+  },
+  "filters": {
+    "source": "ソース",
+    "allSources": "すべてのソース",
+    "localHydra": "ローカル / Hydra",
+    "status": "ステータス",
+    "hideZeroAchievements": "実績0を非表示",
+    "sort": "並び替え",
+    "sortName": "名前",
+    "sortProgress": "進捗",
+    "sortPlaytime": "プレイ時間",
+    "sortLastPlayed": "最終プレイ",
+    "sortAlphabetical": "A-Z",
+    "sortPercent": "達成率 %",
+    "sortUnlockOrder": "解除順",
+    "actions": "アクション",
+    "unlockInSelectionOrder": "選択順に解除",
+    "exclusions": "除外",
+    "platform": "プラットフォーム",
+    "gamesHidden": "件非表示"
   }
 }

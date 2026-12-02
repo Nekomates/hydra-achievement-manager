@@ -883,7 +883,7 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
       />
       <div className="flex flex-col h-full gap-4">
         <TitleBarFilterMenu title={t("searchPage.searchFilters")}>
-          <FilterSection label="Actions" defaultOpen>
+          <FilterSection label={t("filters.actions")} defaultOpen>
             <button
               type="button"
               onClick={toggleAllAchievements}
@@ -893,15 +893,15 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
               <span className="truncate">{hasSelected ? t("achievementsPage.unselectAll") : t("achievementsPage.selectAll")}</span>
             </button>
             <FilterCheckboxItem
-              label="Unlock in selection order"
+              label={t("filters.unlockInSelectionOrder")}
               checked={unlockInSelectionOrder}
               onChange={toggleUnlockInSelectionOrder}
             />
           </FilterSection>
           <div className="h-px bg-border mx-1" />
-          <FilterSection label="Sort" defaultOpen>
+          <FilterSection label={t("filters.sort")} defaultOpen>
             <FilterSortItem
-              label="A-Z"
+              label={t("filters.sortAlphabetical")}
               active={sortType === "alphabetical"}
               direction={sortDirection}
               onClick={() => {
@@ -914,7 +914,7 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
               }}
             />
             <FilterSortItem
-              label="%"
+              label={t("filters.sortPercent")}
               active={sortType === "percent"}
               direction={sortDirection}
               onClick={() => {
@@ -927,7 +927,7 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
               }}
             />
             <FilterSortItem
-              label="Unlock order"
+              label={t("filters.sortUnlockOrder")}
               active={sortType === "unlockTime"}
               direction={sortDirection}
               onClick={() => {

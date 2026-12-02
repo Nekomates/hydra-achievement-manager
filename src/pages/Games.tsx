@@ -359,17 +359,17 @@ const GamesContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void; 
   }, []);
 
   const sourceOptions: { value: 'all' | 'steam' | 'retroachievements' | 'xbox' | 'local'; label: string; icon: React.ReactNode }[] = [
-    { value: 'all', label: 'All Sources', icon: <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg> },
+    { value: 'all', label: t('filters.allSources'), icon: <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg> },
     { value: 'steam', label: 'Steam', icon: <SteamBrandIcon className="h-3.5 w-3.5" /> },
     { value: 'retroachievements', label: 'RetroAchievements', icon: <RetroAchievementsIcon className="h-3.5 w-3.5" /> },
     { value: 'xbox', label: 'Xbox', icon: <XboxIcon className="h-3.5 w-3.5" /> },
-    { value: 'local', label: 'Local / Hydra', icon: <HydraIcon className="h-3.5 w-3.5" /> },
+    { value: 'local', label: t('filters.localHydra'), icon: <HydraIcon className="h-3.5 w-3.5" /> },
   ];
 
   return (
     <div className="h-full flex flex-col overflow-hidden">
       <TitleBarFilterMenu title={t('searchPage.searchFilters')}>
-        <FilterSection label="Source" defaultOpen>
+        <FilterSection label={t('filters.source')} defaultOpen>
           {sourceOptions.map((option) => (
             <FilterRadioItem
               key={option.value}
@@ -384,20 +384,20 @@ const GamesContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void; 
           ))}
         </FilterSection>
         <div className="h-px bg-border mx-1" />
-        <FilterSection label="Status" defaultOpen>
+        <FilterSection label={t('filters.status')} defaultOpen>
           <FilterCheckboxItem
-            label="Hide 0 achievements"
+            label={t('filters.hideZeroAchievements')}
             checked={hideZeroAchievements}
             onChange={toggleHideZeroAchievements}
             count={zeroAchievementsCount}
           />
         </FilterSection>
         <div className="h-px bg-border mx-1" />
-        <FilterSection label="Sort" defaultOpen>
+        <FilterSection label={t('filters.sort')} defaultOpen>
           {(['recent', 'name', 'progress'] as SortKey[]).map((key) => (
             <FilterSortItem
               key={key}
-              label={key === 'recent' ? t('sidebar.recentGames') : key === 'name' ? 'Name' : 'Progress'}
+              label={key === 'recent' ? t('sidebar.recentGames') : key === 'name' ? t('filters.sortName') : t('filters.sortProgress')}
               active={sortConfig.key === key}
               direction={sortConfig.direction}
               onClick={() => setSortConfig(prev => ({

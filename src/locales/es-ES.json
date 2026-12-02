@@ -311,5 +311,25 @@
     "goBack": "Atrás",
     "continue": "Continuar",
     "completeSetup": "Finalizar configuración"
+  },
+  "filters": {
+    "source": "Fuente",
+    "allSources": "Todas las fuentes",
+    "localHydra": "Local / Hydra",
+    "status": "Estado",
+    "hideZeroAchievements": "Ocultar 0 logros",
+    "sort": "Ordenar",
+    "sortName": "Nombre",
+    "sortProgress": "Progreso",
+    "sortPlaytime": "Tiempo de juego",
+    "sortLastPlayed": "Última vez jugado",
+    "sortAlphabetical": "A-Z",
+    "sortPercent": "% Global",
+    "sortUnlockOrder": "Orden de desbloqueo",
+    "actions": "Acciones",
+    "unlockInSelectionOrder": "Desbloquear en orden de selección",
+    "exclusions": "Exclusiones",
+    "platform": "Plataforma",
+    "gamesHidden": "juegos ocultos"
   }
 }

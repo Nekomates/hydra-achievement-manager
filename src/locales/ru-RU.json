@@ -230,5 +230,25 @@
       "customDirectoriesTitle": "Пользовательские каталоги",
       "customDirectoriesDesc": "Добавьте пользовательские папки и настройте пресеты обнаружения для ваших игр."
     }
+  },
+  "filters": {
+    "source": "Источник",
+    "allSources": "Все источники",
+    "localHydra": "Локальные / Hydra",
+    "status": "Статус",
+    "hideZeroAchievements": "Скрыть с 0 достижений",
+    "sort": "Сортировка",
+    "sortName": "Название",
+    "sortProgress": "Прогресс",
+    "sortPlaytime": "Время в игре",
+    "sortLastPlayed": "Последний запуск",
+    "sortAlphabetical": "А-Я / A-Z",
+    "sortPercent": "% Игроков",
+    "sortUnlockOrder": "Порядок получения",
+    "actions": "Действия",
+    "unlockInSelectionOrder": "Открывать в порядке выбора",
+    "exclusions": "Исключения",
+    "platform": "Платформа",
+    "gamesHidden": "игр скрыто"
   }
 }

@@ -230,5 +230,25 @@
       "customDirectoriesTitle": "Cartelle personalizzate",
       "customDirectoriesDesc": "Aggiungi cartelle personalizzate e configura i preset di rilevamento per i tuoi giochi."
     }
+  },
+  "filters": {
+    "source": "Fonte",
+    "allSources": "Tutte le fonti",
+    "localHydra": "Locale / Hydra",
+    "status": "Stato",
+    "hideZeroAchievements": "Nascondi 0 obiettivi",
+    "sort": "Ordina",
+    "sortName": "Nome",
+    "sortProgress": "Progresso",
+    "sortPlaytime": "Tempo di gioco",
+    "sortLastPlayed": "Ultimo avvio",
+    "sortAlphabetical": "A-Z",
+    "sortPercent": "% Globale",
+    "sortUnlockOrder": "Ordine di sblocco",
+    "actions": "Azioni",
+    "unlockInSelectionOrder": "Sblocca nell'ordine selezionato",
+    "exclusions": "Esclusioni",
+    "platform": "Piattaforma",
+    "gamesHidden": "giochi nascosti"
   }
 }

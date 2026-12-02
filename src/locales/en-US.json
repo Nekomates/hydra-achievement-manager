@@ -578,5 +578,25 @@
       "privacyTitle": "Local Privacy",
       "privacyDesc": "Your keys and preferences stay stored securely on your own device."
     }
+  },
+  "filters": {
+    "source": "Source",
+    "allSources": "All sources",
+    "localHydra": "Local / Hydra",
+    "status": "Status",
+    "hideZeroAchievements": "Hide 0 achievements",
+    "sort": "Sort",
+    "sortName": "Name",
+    "sortProgress": "Progress",
+    "sortPlaytime": "Playtime",
+    "sortLastPlayed": "Last played",
+    "sortAlphabetical": "A-Z",
+    "sortPercent": "Global %",
+    "sortUnlockOrder": "Unlock order",
+    "actions": "Actions",
+    "unlockInSelectionOrder": "Unlock in selection order",
+    "exclusions": "Exclusions",
+    "platform": "Platform",
+    "gamesHidden": "games hidden"
   }
 }

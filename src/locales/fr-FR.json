@@ -230,5 +230,25 @@
       "customDirectoriesTitle": "Dossiers personnalisés",
       "customDirectoriesDesc": "Ajoutez des dossiers personnalisés et configurez les préréglages de détection pour vos jeux."
     }
+  },
+  "filters": {
+    "source": "Source",
+    "allSources": "Toutes les sources",
+    "localHydra": "Local / Hydra",
+    "status": "Statut",
+    "hideZeroAchievements": "Masquer 0 succès",
+    "sort": "Trier",
+    "sortName": "Nom",
+    "sortProgress": "Progression",
+    "sortPlaytime": "Temps de jeu",
+    "sortLastPlayed": "Dernière session",
+    "sortAlphabetical": "A-Z",
+    "sortPercent": "% Global",
+    "sortUnlockOrder": "Ordre de déblocage",
+    "actions": "Actions",
+    "unlockInSelectionOrder": "Débloquer dans l'ordre de sélection",
+    "exclusions": "Exclusions",
+    "platform": "Plateforme",
+    "gamesHidden": "jeux masqués"
   }
 }

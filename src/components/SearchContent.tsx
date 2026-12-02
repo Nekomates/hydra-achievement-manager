@@ -202,12 +202,12 @@ export const SearchContent: React.FC<SearchContentProps> = ({ onGameSelect, sear
         footer={
           hiddenCount > 0 ? (
             <div className="border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
-              <span className="text-foreground">{hiddenCount}</span> games hidden
+              <span className="text-foreground">{hiddenCount}</span> {t('filters.gamesHidden')}
             </div>
           ) : undefined
         }
       >
-        <FilterSection label="Source" defaultOpen>
+        <FilterSection label={t('filters.source')} defaultOpen>
           {providerOptions.map(option => (
             <FilterRadioItem
               key={option.value}
@@ -224,14 +224,14 @@ export const SearchContent: React.FC<SearchContentProps> = ({ onGameSelect, sear
           ))}
         </FilterSection>
         <div className="h-px bg-border mx-1" />
-        <FilterSection label="Exclusions" defaultOpen>
-          <FilterCheckboxItem label="0 achievements" checked={hideZeroAchievements} onChange={() => setHideZeroAchievements(!hideZeroAchievements)} />
+        <FilterSection label={t('filters.exclusions')} defaultOpen>
+          <FilterCheckboxItem label={t('filters.hideZeroAchievements')} checked={hideZeroAchievements} onChange={() => setHideZeroAchievements(!hideZeroAchievements)} />
           {nameFilters.map(tag => (
             <FilterCheckboxItem key={tag} label={tag} checked={hideFilters[tag]} onChange={() => toggleNameFilter(tag)} />
           ))}
         </FilterSection>
         <div className="h-px bg-border mx-1" />
-        <FilterSection label="Platform">
+        <FilterSection label={t('filters.platform')}>
           {platformFilters.map(platform => (
             <FilterCheckboxItem
               key={platform}
