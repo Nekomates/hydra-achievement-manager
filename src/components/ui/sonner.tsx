@@ -4,13 +4,15 @@ import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { useTheme } from "@/contexts/ThemeContext"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
-const Toaster = ({ ...props }: ToasterProps) => {
+const Toaster = ({ position = "bottom-right", ...props }: ToasterProps) => {
   const { theme } = useTheme()
 
   return (
     <Sonner
+      position={position}
       theme={theme === 'light' ? 'light' : 'dark'}
-      className="toaster group"
+      className="toaster group z-[9999]"
+      offset={{ bottom: 16, right: 16 }}
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,

@@ -993,7 +993,7 @@ const App: React.FC = () => {
             localStorage.setItem('wizardCompleted', 'true');
           }}
         />
-        <Toaster />
+        <Toaster position="bottom-right" />
       </>
     );
   }
@@ -1062,8 +1062,8 @@ const App: React.FC = () => {
           gameName={sourceSelectionGame?.name || selectedSourceDuplicate?.gameName || ''}
           directories={sourceSelectionDirectories}
         />
-        <Toaster />
       </div>
+      <Toaster position="bottom-right" />
     </TooltipProvider>
   );
 };
