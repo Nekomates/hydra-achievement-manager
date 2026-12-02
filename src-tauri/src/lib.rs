@@ -271,6 +271,13 @@ pub fn run() {
             commands::retro_achievements::get_retro_achievements_library_games,
             commands::retro_achievements::get_retro_achievements_game_achievements,
             commands::connections::get_steam_connection_profile,
+            commands::xbox::login_xbox_oauth,
+            commands::xbox::login_xbox_with_xauth,
+            commands::xbox::logout_xbox,
+            commands::xbox::get_xbox_connection_profile,
+            commands::xbox::get_xbox_library_games,
+            commands::xbox::get_xbox_game_achievements,
+            commands::xbox::unlock_xbox_achievements,
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Destroyed = event {
