@@ -1,0 +1,7 @@
+{
+  "bundle": {
+    "resources": {
+      "target/**/ham-resources/windows/steam_api64.dll": "."
+    }
+  }
+}
