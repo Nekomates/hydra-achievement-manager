@@ -2,32 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { SteamBrandIcon, HydraIcon, RetroAchievementsIcon, XboxIcon } from '../Icons';
 import { useI18n } from '../../contexts/I18nContext';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import {
-  AlertCircle,
-  CheckCircle2,
-  Database,
-  ExternalLink,
-  Eye,
-  EyeOff,
-  FolderOpen,
-  Globe2,
-  KeyRound,
-  Loader2,
-  LockKeyhole,
-  RefreshCw,
-  UserRound,
-} from 'lucide-react';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import {
-  AccordionCard,
-  Button,
   SettingsPage,
-  SettingsRow,
+  SettingsPanel,
   SettingsSection,
-  SettingsToggleRow,
   StatusBadge,
 } from './shared';
 import {
@@ -42,10 +21,13 @@ import {
   loginXboxOAuth,
   loginXboxWithXauth,
   logoutXbox,
-  saveSettings,
   testRetroAchievementsConnection,
 } from '../../tauri-api';
 import { SteamAchievementSource, XboxConnectionProfile } from '../../types';
+import { SteamConnectionPanel, SteamSubAccount } from './connections/SteamConnectionPanel';
+import { HydraConnectionPanel } from './connections/HydraConnectionPanel';
+import { RetroConnectionPanel } from './connections/RetroConnectionPanel';
+import { XboxConnectionPanel } from './connections/XboxConnectionPanel';
 
 type ConnectionKind = 'steam' | 'hydra' | 'retroachievements' | 'xbox';
 
@@ -70,39 +52,18 @@ interface ConnectionsSettingsProps {
 let cachedConnectionProfiles: ConnectionProfile[] | null = null;
 
 const createDefaultConnectionProfiles = (): ConnectionProfile[] => [
-  {
-    id: 'steam-main',
-    kind: 'steam',
-    displayName: 'Steam',
-    avatarInitials: 'ST',
-    avatarUrl: null,
-    available: false,
-  },
-  {
-    id: 'hydra-default',
-    kind: 'hydra',
-    displayName: 'Hydra',
-    avatarInitials: 'HY',
-    avatarUrl: null,
-    available: false,
-  },
-  {
-    id: 'retroachievements-default',
-    kind: 'retroachievements',
-    displayName: 'RetroAchievements',
-    avatarInitials: 'RA',
-    avatarUrl: null,
-    available: true,
-  },
-  {
-    id: 'xbox-default',
-    kind: 'xbox',
-    displayName: 'Xbox Live',
-    avatarInitials: 'XB',
-    avatarUrl: null,
-    available: true,
-  },
+  { id: 'steam-main', kind: 'steam', displayName: 'Steam', avatarInitials: 'ST', avatarUrl: null, available: false },
+  { id: 'hydra-default', kind: 'hydra', displayName: 'Hydra', avatarInitials: 'HY', avatarUrl: null, available: false },
+  { id: 'retroachievements-default', kind: 'retroachievements', displayName: 'RetroAchievements', avatarInitials: 'RA', avatarUrl: null, available: true },
+  { id: 'xbox-default', kind: 'xbox', displayName: 'Xbox Live', avatarInitials: 'XB', avatarUrl: null, available: true },
 ];
+
+const SERVICE_META: Record<ConnectionKind, { title: string; subtitle: string }> = {
+  steam: { title: 'Steam', subtitle: 'Steamworks / Web API' },
+  hydra: { title: 'Hydra', subtitle: 'Hydra Launcher DB' },
+  retroachievements: { title: 'RetroAchievements', subtitle: 'API Key & Runtime' },
+  xbox: { title: 'Xbox Live', subtitle: 'Microsoft OAuth / XBL3.0' },
+};
 
 const getServiceIcon = (kind: ConnectionKind) => {
   if (kind === 'steam') return <SteamBrandIcon className="h-3.5 w-3.5" />;
@@ -123,31 +84,28 @@ const ConnectionsSettings: React.FC<ConnectionsSettingsProps> = ({
   const [profiles, setProfiles] = useState<ConnectionProfile[]>(
     () => cachedConnectionProfiles ?? createDefaultConnectionProfiles(),
   );
-  const [expandedCard, setExpandedCard] = useState<string | null>(
-    () => cachedConnectionProfiles?.[0]?.id ?? 'steam-main',
-  );
+  const [selectedKind, setSelectedKind] = useState<ConnectionKind>('steam');
+
+  // Steam state
   const [isSteamMissing, setIsSteamMissing] = useState(true);
   const [steamLibPath, setSteamLibPath] = useState<string | null>(null);
   const [steamDllPath, setSteamDllPath] = useState<string | null>(null);
   const [steamFailureReason, setSteamFailureReason] = useState<string | null>(null);
-  const [subAccounts, setSubAccounts] = useState<
-    Array<{
-      personaName: string;
-      steamId64: string;
-      accountName?: string | null;
-      avatarUrl?: string | null;
-      profileUrl: string;
-    }>
-  >([]);
+  const [subAccounts, setSubAccounts] = useState<SteamSubAccount[]>([]);
   const [isSelectingVdf, setIsSelectingVdf] = useState(false);
   const [isSelectingDll, setIsSelectingDll] = useState(false);
   const [isRetryingConnection, setIsRetryingConnection] = useState(false);
+  const [steamDisclaimerAccepted, setSteamDisclaimerAccepted] = useState(false);
+
+  // Hydra state
+  const [hydraDbPath, setHydraDbPath] = useState('');
+  const [hydraDefaultPath, setHydraDefaultPath] = useState('');
+
+  // RetroAchievements state
   const [retroUsername, setRetroUsername] = useState('');
   const [retroApiKey, setRetroApiKey] = useState('');
-  const [showRetroApiKey, setShowRetroApiKey] = useState(false);
-  const [retroStatus, setRetroStatus] = useState<string | null>(null);
   const [retroRuntimePassword, setRetroRuntimePassword] = useState('');
-  const [showRetroPassword, setShowRetroPassword] = useState(false);
+  const [retroStatus, setRetroStatus] = useState<string | null>(null);
   const [retroRuntimeStatus, setRetroRuntimeStatus] = useState<string | null>(null);
   const [hasRetroRuntimeToken, setHasRetroRuntimeToken] = useState(false);
   const [isRetroRuntimeLoggingIn, setIsRetroRuntimeLoggingIn] = useState(false);
@@ -155,49 +113,19 @@ const ConnectionsSettings: React.FC<ConnectionsSettingsProps> = ({
   const [retroWebSessionStatus, setRetroWebSessionStatus] = useState<string | null>(null);
   const [isRetroWebSessionLoggingIn, setIsRetroWebSessionLoggingIn] = useState(false);
   const [retroDisclaimerAccepted, setRetroDisclaimerAccepted] = useState(false);
-  const [retroDisclaimerChecked, setRetroDisclaimerChecked] = useState(false);
-  const [steamDisclaimerAccepted, setSteamDisclaimerAccepted] = useState(false);
-  const [steamDisclaimerChecked, setSteamDisclaimerChecked] = useState(false);
   const [savedRetroUsername, setSavedRetroUsername] = useState('');
   const [savedRetroApiKey, setSavedRetroApiKey] = useState('');
   const [savedRetroPassword, setSavedRetroPassword] = useState('');
-  const [hydraDbPath, setHydraDbPath] = useState('');
-  const [hydraDefaultPath, setHydraDefaultPath] = useState('');
-  const [isHydraSelecting, setIsHydraSelecting] = useState(false);
+
+  // Xbox state
   const [xboxProfile, setXboxProfile] = useState<XboxConnectionProfile | null>(null);
   const [isXboxLoggingIn, setIsXboxLoggingIn] = useState(false);
   const [xboxXauthInput, setXboxXauthInput] = useState('');
-  const [showXboxXauth, setShowXboxXauth] = useState(false);
   const [xboxStatus, setXboxStatus] = useState<string | null>(null);
+
   const lastSteamMissingReasonRef = useRef<string | null>(null);
   const lastRetroValidationKeyRef = useRef<string | null>(null);
   const retroValidationRunRef = useRef(0);
-
-  const canEnableSteamIntegration = !isSteamMissing;
-
-  const isSteamClientNotRunningReason = (reason: string | null) => {
-    if (!reason) return false;
-    const lower = reason.toLowerCase();
-    return (
-      lower.includes('nosteamclient') ||
-      lower.includes('steam is probably not running') ||
-      lower.includes('steam client may not be running') ||
-      lower.includes('cannot create ipc pipe')
-    );
-  };
-
-  const maybeLogSteamMissing = (available: boolean, reason: string | null) => {
-    if (available) {
-      lastSteamMissingReasonRef.current = null;
-      return;
-    }
-
-    if (!isSteamClientNotRunningReason(reason)) return;
-    const dedupeKey = reason || 'steam-not-running';
-    if (lastSteamMissingReasonRef.current === dedupeKey) return;
-    lastSteamMissingReasonRef.current = dedupeKey;
-    console.info('Steam connection is unavailable:', reason);
-  };
 
   const refreshAvailability = async () => {
     try {
@@ -213,7 +141,13 @@ const ConnectionsSettings: React.FC<ConnectionsSettingsProps> = ({
       setSteamFailureReason(details?.reason ?? null);
       if (details?.vdfPath !== undefined) setSteamLibPath(details.vdfPath);
       if (details?.runtimeLibPath !== undefined) setSteamDllPath(details.runtimeLibPath);
-      maybeLogSteamMissing(available, details?.reason ?? null);
+
+      if (available) {
+        lastSteamMissingReasonRef.current = null;
+      } else if (details?.reason && lastSteamMissingReasonRef.current !== details.reason) {
+        lastSteamMissingReasonRef.current = details.reason;
+        console.info('Steam connection is unavailable:', details.reason);
+      }
     } catch (error) {
       console.error('Failed to refresh Steam availability:', error);
       setIsSteamMissing(true);
@@ -221,28 +155,14 @@ const ConnectionsSettings: React.FC<ConnectionsSettingsProps> = ({
     }
   };
 
-  const saveManualPath = async (
-    key: 'steamManualVdfPath' | 'steamManualDllPath',
-    value: string,
-  ) => {
+  const saveManualPath = async (key: 'steamManualVdfPath' | 'steamManualDllPath', value: string) => {
     await invoke<void>('save_settings', { settings: { [key]: value } });
     window.dispatchEvent(new Event('settings-saved'));
   };
 
-  const upsertXboxProfile = (profile: XboxConnectionProfile | null) => {
-    setXboxProfile(profile);
+  const upsertProfile = (kind: ConnectionKind, patch: Partial<ConnectionProfile>) => {
     setProfiles((prev) => {
-      const next = prev.map((entry) =>
-        entry.kind === 'xbox'
-          ? {
-              ...entry,
-              displayName: profile?.gamertag || 'Xbox Live',
-              avatarInitials: profile ? profile.gamertag.slice(0, 2).toUpperCase() : 'XB',
-              avatarUrl: profile?.gamerpicUrl ?? null,
-              available: true,
-            }
-          : entry,
-      );
+      const next = prev.map((entry) => (entry.kind === kind ? { ...entry, ...patch } : entry));
       cachedConnectionProfiles = next;
       return next;
     });
@@ -253,7 +173,13 @@ const ConnectionsSettings: React.FC<ConnectionsSettingsProps> = ({
       setIsXboxLoggingIn(true);
       setXboxStatus('Waiting for Microsoft / Xbox sign-in...');
       const profile = await loginXboxOAuth();
-      upsertXboxProfile(profile);
+      setXboxProfile(profile);
+      upsertProfile('xbox', {
+        displayName: profile.gamertag || 'Xbox Live',
+        avatarInitials: profile.gamertag.slice(0, 2).toUpperCase(),
+        avatarUrl: profile.gamerpicUrl ?? null,
+        available: true,
+      });
       setXboxStatus(null);
       window.dispatchEvent(new Event('settings-saved'));
     } catch (error) {
@@ -274,7 +200,13 @@ const ConnectionsSettings: React.FC<ConnectionsSettingsProps> = ({
       setIsXboxLoggingIn(true);
       setXboxStatus('Validating Xbox token...');
       const profile = await loginXboxWithXauth(token);
-      upsertXboxProfile(profile);
+      setXboxProfile(profile);
+      upsertProfile('xbox', {
+        displayName: profile.gamertag || 'Xbox Live',
+        avatarInitials: profile.gamertag.slice(0, 2).toUpperCase(),
+        avatarUrl: profile.gamerpicUrl ?? null,
+        available: true,
+      });
       setXboxXauthInput('');
       setXboxStatus(null);
       window.dispatchEvent(new Event('settings-saved'));
@@ -289,7 +221,13 @@ const ConnectionsSettings: React.FC<ConnectionsSettingsProps> = ({
   const handleXboxLogout = async () => {
     try {
       await logoutXbox();
-      upsertXboxProfile(null);
+      setXboxProfile(null);
+      upsertProfile('xbox', {
+        displayName: 'Xbox Live',
+        avatarInitials: 'XB',
+        avatarUrl: null,
+        available: true,
+      });
       setXboxStatus(null);
       window.dispatchEvent(new Event('settings-saved'));
     } catch (error) {
@@ -372,46 +310,18 @@ const ConnectionsSettings: React.FC<ConnectionsSettingsProps> = ({
 
   const acceptRetroDisclaimer = async () => {
     await invoke<void>('save_settings', {
-      settings: {
-        retroAchievementsDisclaimerAccepted: true,
-      },
+      settings: { retroAchievementsDisclaimerAccepted: true },
     });
     setRetroDisclaimerAccepted(true);
-    setRetroDisclaimerChecked(false);
     window.dispatchEvent(new Event('settings-saved'));
   };
 
   const acceptSteamDisclaimer = async () => {
     await invoke<void>('save_settings', {
-      settings: {
-        steamDisclaimerAccepted: true,
-      },
+      settings: { steamDisclaimerAccepted: true },
     });
     setSteamDisclaimerAccepted(true);
-    setSteamDisclaimerChecked(false);
     window.dispatchEvent(new Event('settings-saved'));
-  };
-
-  const upsertRetroProfile = (
-    profile?: { username?: string; displayName?: string; avatarUrl?: string | null } | null,
-  ) => {
-    const displayName = profile?.displayName || profile?.username || 'RetroAchievements';
-    setProfiles((current) => {
-      const withoutRetro = current.filter((item) => item.kind !== 'retroachievements');
-      const next = [
-        ...withoutRetro,
-        {
-          id: 'retroachievements-default',
-          kind: 'retroachievements' as const,
-          displayName,
-          avatarInitials: 'RA',
-          avatarUrl: profile?.avatarUrl,
-          available: true,
-        },
-      ];
-      cachedConnectionProfiles = next;
-      return next;
-    });
   };
 
   const handlePickVdf = async () => {
@@ -469,58 +379,51 @@ const ConnectionsSettings: React.FC<ConnectionsSettingsProps> = ({
           })
           .catch(() => {});
 
-        const nextProfiles: ConnectionProfile[] = [];
-
+        setSubAccounts(steamProfile?.subAccounts ?? []);
         const steamDisplayName = steamProfile?.personaName || steamProfile?.accountName || 'Steam';
-        if (steamProfile) {
-          setSubAccounts(steamProfile.subAccounts ?? []);
-        } else {
-          setSubAccounts([]);
-        }
-        nextProfiles.push({
-          id: 'steam-main',
-          kind: 'steam',
-          displayName: steamDisplayName,
-          avatarInitials: steamProfile ? steamDisplayName.slice(0, 2).toUpperCase() : 'ST',
-          avatarUrl: steamProfile?.avatarUrl,
-          available: !!steamProfile,
-        });
-
         const hydraDisplayName = hydraProfile?.displayName || 'Hydra';
-        nextProfiles.push({
-          id: 'hydra-default',
-          kind: 'hydra',
-          displayName: hydraDisplayName,
-          avatarInitials: hydraProfile ? hydraDisplayName.slice(0, 2).toUpperCase() : 'HY',
-          avatarUrl: hydraProfile?.profileImageUrl,
-          available: !!hydraProfile,
-        });
-
         const retroDisplayName =
           retroProfile?.displayName || retroProfile?.username || 'RetroAchievements';
-        nextProfiles.push({
-          id: 'retroachievements-default',
-          kind: 'retroachievements',
-          displayName: retroDisplayName,
-          avatarInitials: 'RA',
-          avatarUrl: retroProfile?.avatarUrl,
-          available: true,
-        });
-        if (retroProfile) setRetroStatus(null);
-
         const xboxDisplayName = loadedXboxProfile?.gamertag || 'Xbox Live';
-        nextProfiles.push({
-          id: 'xbox-default',
-          kind: 'xbox',
-          displayName: xboxDisplayName,
-          avatarInitials: loadedXboxProfile ? xboxDisplayName.slice(0, 2).toUpperCase() : 'XB',
-          avatarUrl: loadedXboxProfile?.gamerpicUrl,
-          available: true,
-        });
 
+        const nextProfiles: ConnectionProfile[] = [
+          {
+            id: 'steam-main',
+            kind: 'steam',
+            displayName: steamDisplayName,
+            avatarInitials: steamProfile ? steamDisplayName.slice(0, 2).toUpperCase() : 'ST',
+            avatarUrl: steamProfile?.avatarUrl,
+            available: !!steamProfile,
+          },
+          {
+            id: 'hydra-default',
+            kind: 'hydra',
+            displayName: hydraDisplayName,
+            avatarInitials: hydraProfile ? hydraDisplayName.slice(0, 2).toUpperCase() : 'HY',
+            avatarUrl: hydraProfile?.profileImageUrl,
+            available: !!hydraProfile,
+          },
+          {
+            id: 'retroachievements-default',
+            kind: 'retroachievements',
+            displayName: retroDisplayName,
+            avatarInitials: 'RA',
+            avatarUrl: retroProfile?.avatarUrl,
+            available: true,
+          },
+          {
+            id: 'xbox-default',
+            kind: 'xbox',
+            displayName: xboxDisplayName,
+            avatarInitials: loadedXboxProfile ? xboxDisplayName.slice(0, 2).toUpperCase() : 'XB',
+            avatarUrl: loadedXboxProfile?.gamerpicUrl,
+            available: true,
+          },
+        ];
+
+        if (retroProfile) setRetroStatus(null);
         cachedConnectionProfiles = nextProfiles;
         setProfiles(nextProfiles);
-        setExpandedCard((current) => current ?? nextProfiles[0]?.id ?? null);
       } catch (error) {
         console.warn('Failed to load connection profiles:', error);
       }
@@ -559,18 +462,13 @@ const ConnectionsSettings: React.FC<ConnectionsSettingsProps> = ({
 
     if (!username || !apiKey) {
       lastRetroValidationKeyRef.current = null;
-      setRetroStatus(
-        username || apiKey ? 'Enter username and API key to validate automatically.' : null,
-      );
-      upsertRetroProfile(null);
+      setRetroStatus(username || apiKey ? 'Enter username and API key to validate automatically.' : null);
+      upsertProfile('retroachievements', { displayName: 'RetroAchievements', avatarUrl: null });
       return;
     }
 
     const validationKey = `${username}:${apiKey}`;
-    if (lastRetroValidationKeyRef.current === validationKey) {
-      return;
-    }
-
+    if (lastRetroValidationKeyRef.current === validationKey) return;
     if (username === savedRetroUsername && apiKey === savedRetroApiKey) {
       lastRetroValidationKeyRef.current = validationKey;
       return;
@@ -595,28 +493,28 @@ const ConnectionsSettings: React.FC<ConnectionsSettingsProps> = ({
         setSavedRetroUsername(username);
         setSavedRetroApiKey(apiKey);
         window.dispatchEvent(new Event('settings-saved'));
-        upsertRetroProfile(profile);
+        upsertProfile('retroachievements', {
+          displayName: profile?.displayName || profile?.username || username,
+          avatarUrl: profile?.avatarUrl,
+        });
         setRetroStatus(null);
       } catch (error) {
         if (retroValidationRunRef.current !== runId) return;
         console.warn('Automatic RetroAchievements validation failed:', error);
         setRetroStatus('Invalid RetroAchievements credentials.');
-        upsertRetroProfile(null);
+        upsertProfile('retroachievements', { displayName: 'RetroAchievements', avatarUrl: null });
       }
     }, 850);
 
-    return () => {
-      window.clearTimeout(timeout);
-    };
+    return () => window.clearTimeout(timeout);
   }, [retroUsername, retroApiKey]);
 
   const isRetroSaved =
     retroUsername.trim() === savedRetroUsername &&
     retroApiKey.trim() === savedRetroApiKey &&
     retroRuntimePassword === savedRetroPassword;
-  const hasRetroUsername = !!retroUsername.trim();
-  const hasRetroApiKey = !!retroApiKey.trim();
-  const hasRetroWebSession = !!retroWebCookie.trim();
+  const isRetroConnected = !!retroUsername.trim() && !!retroApiKey.trim() && !retroStatus;
+  const activeProfile = profiles.find((p) => p.kind === selectedKind) ?? profiles[0];
 
   return (
     <SettingsPage
@@ -624,704 +522,162 @@ const ConnectionsSettings: React.FC<ConnectionsSettingsProps> = ({
       description={t('settings.connections.description')}
     >
       <SettingsSection title={t('settings.connections.accounts')}>
-        <div className="flex flex-col gap-3">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           {profiles.map((profile) => {
-            const isRetroConnected =
-              profile.kind === 'retroachievements' &&
-              hasRetroUsername &&
-              hasRetroApiKey &&
-              !retroStatus;
-
-            const isXboxConnected = profile.kind === 'xbox' && !!xboxProfile;
+            const isSelected = selectedKind === profile.kind;
+            const connected =
+              profile.kind === 'retroachievements'
+                ? isRetroConnected
+                : profile.kind === 'xbox'
+                  ? !!xboxProfile
+                  : profile.available;
 
             return (
-              <AccordionCard
+              <button
                 key={profile.id}
-                expanded={expandedCard === profile.id}
-                onToggle={() =>
-                  setExpandedCard(expandedCard === profile.id ? null : profile.id)
-                }
-                header={
-                  <>
-                    <div
-                      className={cn(
-                        'flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted border-[0.5px] border-border text-xs font-medium text-muted-foreground',
-                        !profile.available && 'grayscale',
-                      )}
-                    >
-                      {profile.avatarUrl ? (
-                        <img
-                          key={profile.avatarUrl}
-                          src={profile.avatarUrl}
-                          alt={profile.displayName}
-                          className="h-full w-full object-cover"
-                          onError={(e) => {
-                            (e.currentTarget as HTMLImageElement).style.display = 'none';
-                            (
-                              e.currentTarget.nextElementSibling as HTMLElement | null
-                            )?.classList.remove('hidden');
-                          }}
-                        />
-                      ) : null}
-                      <span className={cn('text-xs', profile.avatarUrl && 'hidden')}>
-                        {profile.avatarInitials}
-                      </span>
-                    </div>
-
-                    <div className="flex min-w-0 flex-1 items-center gap-2">
-                      <span className="shrink-0 text-muted-foreground-2">
-                        {getServiceIcon(profile.kind)}
-                      </span>
-                      <span className="truncate text-sm font-medium text-foreground">
-                        {profile.displayName}
-                      </span>
-                      {!profile.available && (
-                        <StatusBadge variant="muted" className="shrink-0">
-                          {t('settings.connections.unavailable')}
-                        </StatusBadge>
-                      )}
-                      {profile.kind === 'steam' && subAccounts.length > 0 && (
-                        <StatusBadge variant="default" className="shrink-0">
-                          +{subAccounts.length}
-                        </StatusBadge>
-                      )}
-                      {isRetroConnected && (
-                        <StatusBadge variant="success" className="shrink-0">
-                          {t('settings.connections.loggedIn')}
-                        </StatusBadge>
-                      )}
-                      {isXboxConnected && (
-                        <StatusBadge variant="success" className="shrink-0">
-                          {t('settings.connections.loggedIn')}
-                        </StatusBadge>
-                      )}
-                    </div>
-                  </>
-                }
+                type="button"
+                onClick={() => setSelectedKind(profile.kind)}
+                className={cn(
+                  'flex items-center gap-3 rounded-(--radius-card) border-[0.5px] p-3.5 text-left transition-colors duration-100 cursor-pointer shadow-card',
+                  isSelected
+                    ? 'border-primary bg-secondary/70'
+                    : 'border-border bg-card hover:bg-secondary/40',
+                )}
               >
-                <div className="-m-4 divide-y-[0.5px] divide-border-1">
-                  {!profile.available && (
-                    <div className="flex items-start gap-3 p-4">
-                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground-2" />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-foreground">
-                          {t('settings.connections.unavailable')}
-                        </p>
-                        <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground-2">
-                          {profile.kind === 'steam'
-                            ? t('settings.connections.steamUnavailableHint')
-                            : t('settings.connections.hydraUnavailableHint')}
-                        </p>
-                      </div>
-                    </div>
+                <div
+                  className={cn(
+                    'flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-[0.5px] border-border bg-muted text-xs font-medium text-muted-foreground',
+                    !profile.available && 'grayscale opacity-75',
                   )}
-
-                  {profile.kind === 'steam' ? (
-                    <>
-                      {subAccounts.length > 0 && (
-                        <div className="flex flex-col gap-3 p-4">
-                          <div>
-                            <p className="text-sm font-medium text-foreground">
-                              {t('settings.connections.steamAccounts')}
-                            </p>
-                            <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground-2">
-                              {t('settings.connections.steamHint')}
-                            </p>
-                          </div>
-                          <div className="divide-y-[0.5px] divide-border-1 overflow-hidden rounded-(--radius-card) border-[0.5px] border-border bg-background/40">
-                            {subAccounts.map((sub) => (
-                              <a
-                                key={sub.steamId64}
-                                href={sub.profileUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors hover:bg-secondary/60"
-                              >
-                                <div className="flex min-w-0 items-center gap-3">
-                                  <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted border-[0.5px] border-border text-xs font-medium text-muted-foreground">
-                                    {sub.avatarUrl ? (
-                                      <img
-                                        src={sub.avatarUrl}
-                                        alt={sub.personaName}
-                                        className="h-full w-full object-cover"
-                                        onError={(e) => {
-                                          (e.currentTarget as HTMLImageElement).style.display =
-                                            'none';
-                                          (
-                                            e.currentTarget.nextElementSibling as HTMLElement | null
-                                          )?.classList.remove('hidden');
-                                        }}
-                                      />
-                                    ) : null}
-                                    <span className={cn('text-xs', sub.avatarUrl && 'hidden')}>
-                                      {(sub.personaName || sub.accountName || '?')
-                                        .slice(0, 2)
-                                        .toUpperCase()}
-                                    </span>
-                                  </div>
-                                  <div className="min-w-0">
-                                    <p className="truncate text-sm font-medium text-foreground">
-                                      {sub.personaName || sub.accountName || sub.steamId64}
-                                    </p>
-                                    {sub.accountName && sub.accountName !== sub.personaName && (
-                                      <p className="truncate text-xs text-muted-foreground-2">
-                                        {sub.accountName}
-                                      </p>
-                                    )}
-                                  </div>
-                                </div>
-                                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground-2" />
-                              </a>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {!steamDisclaimerAccepted ? (
-                        <div className="flex flex-col gap-3 p-4">
-                          <div className="flex items-center gap-2">
-                            <AlertCircle className="h-4 w-4 shrink-0 text-muted-foreground-2" />
-                            <p className="text-sm font-medium text-foreground">
-                              {t('settings.connections.steamDisclaimerTitle')}
-                            </p>
-                          </div>
-                          <p className="text-sm leading-relaxed text-muted-foreground-2">
-                            {t('settings.connections.steamDisclaimerBody')}
-                          </p>
-                          <label className="flex cursor-pointer items-start gap-2.5 rounded-(--radius-card) border-[0.5px] border-border bg-background/50 p-3 text-xs leading-relaxed text-foreground">
-                            <Checkbox
-                              checked={steamDisclaimerChecked}
-                              onCheckedChange={(checked) => setSteamDisclaimerChecked(!!checked)}
-                              className="mt-0.5"
-                            />
-                            <span>{t('settings.connections.steamDisclaimerAccept')}</span>
-                          </label>
-                          <div className="flex justify-end">
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={acceptSteamDisclaimer}
-                              disabled={!steamDisclaimerChecked}
-                            >
-                              <CheckCircle2 className="h-3.5 w-3.5" />
-                              {t('settings.connections.retroDisclaimerContinue')}
-                            </Button>
-                          </div>
-                        </div>
-                      ) : (
-                        <>
-                          <SettingsToggleRow
-                            label={t('settings.api.steamIntegrationTitle')}
-                            description={t('settings.api.steamIntegrationBetaNotice')}
-                            checked={steamIntegrationEnabled}
-                            disabled={!canEnableSteamIntegration}
-                            onCheckedChange={setSteamIntegrationEnabled}
-                          />
-
-                          <SettingsRow
-                            label={t('settings.connections.steamAchievementSource')}
-                            description={t('settings.connections.steamAchievementSourceDesc')}
-                          >
-                            <div className="inline-flex items-center rounded-lg border-[0.5px] border-border bg-background p-0.5">
-                              {(
-                                [
-                                  [
-                                    'steamworks',
-                                    t('settings.connections.steamworksSource'),
-                                    t('settings.connections.steamworksSourceTooltip'),
-                                  ],
-                                  [
-                                    'steamapi',
-                                    t('settings.connections.steamApiSource'),
-                                    t('settings.connections.steamApiSourceTooltip'),
-                                  ],
-                                ] as const
-                              ).map(([value, label, tooltip]) => (
-                                <TooltipProvider key={value} delay={250}>
-                                  <Tooltip>
-                                    <TooltipTrigger
-                                      render={
-                                        <button
-                                          type="button"
-                                          onClick={() => setSteamAchievementSource(value)}
-                                          className={cn(
-                                            'rounded-md px-3 py-1.5 text-xs font-medium transition-colors duration-100 cursor-pointer',
-                                            steamAchievementSource === value
-                                              ? 'bg-secondary text-foreground shadow-xs'
-                                              : 'text-muted-foreground-2 hover:text-foreground',
-                                          )}
-                                        >
-                                          {label}
-                                        </button>
-                                      }
-                                    />
-                                    <TooltipContent
-                                      className="max-w-64 text-center leading-relaxed"
-                                      side="top"
-                                    >
-                                      {tooltip}
-                                    </TooltipContent>
-                                  </Tooltip>
-                                </TooltipProvider>
-                              ))}
-                            </div>
-                          </SettingsRow>
-
-                          <SettingsToggleRow
-                            label={t('settings.api.hideSteamGamesWithoutAchievements')}
-                            description={t('settings.api.hideSteamGamesWithoutAchievementsDesc')}
-                            checked={hideSteamGamesWithoutAchievements}
-                            onCheckedChange={setHideSteamGamesWithoutAchievements}
-                          />
-
-                          <SettingsRow
-                            label={t('settings.api.steamLibraryPath')}
-                            description={steamLibPath || '--'}
-                          >
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={handlePickVdf}
-                              disabled={isSelectingVdf}
-                            >
-                              {isSelectingVdf ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <FolderOpen className="h-3.5 w-3.5" />
-                              )}
-                              {isSelectingVdf
-                                ? t('settings.api.selecting')
-                                : t('settings.api.selectSteamVdf')}
-                            </Button>
-                          </SettingsRow>
-
-                          <SettingsRow
-                            label={t('settings.api.steamDllPath')}
-                            description={steamDllPath || '--'}
-                          >
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={handlePickDll}
-                              disabled={isSelectingDll}
-                            >
-                              {isSelectingDll ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <Database className="h-3.5 w-3.5" />
-                              )}
-                              {isSelectingDll
-                                ? t('settings.api.selecting')
-                                : t('settings.api.selectSteamDll')}
-                            </Button>
-                          </SettingsRow>
-
-                          {isSteamMissing && (
-                            <div className="flex flex-col gap-3 bg-destructive/5 p-4">
-                              <div className="flex items-start gap-2.5">
-                                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground-2" />
-                                <div className="min-w-0 flex-1 space-y-1">
-                                  <p className="text-sm font-medium text-foreground">
-                                    {t('settings.api.steamIntegrationMissing')}
-                                  </p>
-                                  <p className="text-sm leading-relaxed text-muted-foreground-2">
-                                    {t('settings.api.steamIntegrationMissingWarning')}
-                                  </p>
-                                  {steamFailureReason && (
-                                    <p className="mt-2 rounded-md border-[0.5px] border-border bg-background/60 px-2.5 py-1.5 font-mono text-xs break-all text-muted-foreground">
-                                      {t('settings.api.steamIntegrationFailureReason')}{' '}
-                                      {steamFailureReason}
-                                    </p>
-                                  )}
-                                </div>
-                              </div>
-                              <div className="flex justify-end">
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={async () => {
-                                    setIsRetryingConnection(true);
-                                    await refreshAvailability();
-                                    setIsRetryingConnection(false);
-                                  }}
-                                  disabled={isRetryingConnection}
-                                >
-                                  {isRetryingConnection ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                  ) : (
-                                    <RefreshCw className="h-3.5 w-3.5" />
-                                  )}
-                                  {isRetryingConnection
-                                    ? t('settings.api.selecting')
-                                    : t('settings.api.retryConnectionButton')}
-                                </Button>
-                              </div>
-                            </div>
-                          )}
-                        </>
-                      )}
-                    </>
-                  ) : profile.kind === 'retroachievements' ? (
-                    !retroDisclaimerAccepted ? (
-                      <div className="flex flex-col gap-3 p-4">
-                        <div className="flex items-center gap-2">
-                          <AlertCircle className="h-4 w-4 shrink-0 text-muted-foreground-2" />
-                          <p className="text-sm font-medium text-foreground">
-                            {t('settings.connections.retroDisclaimerTitle')}
-                          </p>
-                        </div>
-                        <p className="text-sm leading-relaxed text-muted-foreground-2">
-                          {t('settings.connections.retroDisclaimerBody')}
-                        </p>
-                        <p className="text-xs leading-relaxed text-muted-foreground-2">
-                          {t('settings.connections.retroDisclaimerMode')}
-                        </p>
-                        <label className="flex cursor-pointer items-start gap-2.5 rounded-(--radius-card) border-[0.5px] border-border bg-background/50 p-3 text-xs leading-relaxed text-foreground">
-                          <Checkbox
-                            checked={retroDisclaimerChecked}
-                            onCheckedChange={(checked) => setRetroDisclaimerChecked(!!checked)}
-                            className="mt-0.5"
-                          />
-                          <span>{t('settings.connections.retroDisclaimerAccept')}</span>
-                        </label>
-                        <div className="flex justify-end">
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={acceptRetroDisclaimer}
-                            disabled={!retroDisclaimerChecked}
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            {t('settings.connections.retroDisclaimerContinue')}
-                          </Button>
-                        </div>
-                      </div>
-                    ) : (
-                      <>
-                        <SettingsRow
-                          label={t('settings.connections.retroUsername')}
-                          description={t('settings.connections.retroUsernameDesc')}
-                        >
-                          <div className="relative w-56">
-                            <UserRound className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground-2" />
-                            <Input
-                              value={retroUsername}
-                              onChange={(event) => setRetroUsername(event.target.value)}
-                              className="h-8 pl-8 text-xs"
-                              placeholder="username"
-                            />
-                          </div>
-                        </SettingsRow>
-
-                        <SettingsRow
-                          label={t('settings.connections.retroRuntimeLogin')}
-                          description={
-                            hasRetroRuntimeToken
-                              ? t('settings.connections.retroRuntimeLoginSavedDesc')
-                              : t('settings.connections.retroRuntimeLoginDesc')
-                          }
-                        >
-                          <div className="flex items-center gap-2">
-                            <div className="relative w-44">
-                              <LockKeyhole className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground-2" />
-                              <Input
-                                value={retroRuntimePassword}
-                                onChange={(event) => setRetroRuntimePassword(event.target.value)}
-                                className="h-8 pl-8 pr-8 text-xs"
-                                placeholder="password"
-                                type={showRetroPassword ? 'text' : 'password'}
-                                autoComplete="current-password"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => setShowRetroPassword((current) => !current)}
-                                className="absolute right-1.5 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded text-muted-foreground-2 hover:bg-secondary hover:text-foreground"
-                                title={
-                                  showRetroPassword
-                                    ? t('settings.connections.hideSecret')
-                                    : t('settings.connections.showSecret')
-                                }
-                              >
-                                {showRetroPassword ? (
-                                  <EyeOff className="h-3.5 w-3.5" />
-                                ) : (
-                                  <Eye className="h-3.5 w-3.5" />
-                                )}
-                              </button>
-                            </div>
-                            <Button
-                              type="button"
-                              variant={hasRetroRuntimeToken ? 'outline' : 'secondary'}
-                              size="sm"
-                              onClick={handleRetroRuntimeLogin}
-                              disabled={
-                                isRetroRuntimeLoggingIn ||
-                                !retroUsername.trim() ||
-                                !retroRuntimePassword
-                              }
-                            >
-                              {isRetroRuntimeLoggingIn ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : hasRetroRuntimeToken ? (
-                                <CheckCircle2 className="h-3.5 w-3.5" />
-                              ) : (
-                                <KeyRound className="h-3.5 w-3.5" />
-                              )}
-                              {isRetroRuntimeLoggingIn
-                                ? t('settings.connections.retroRuntimeLoggingIn')
-                                : hasRetroRuntimeToken
-                                  ? t('settings.connections.loggedIn')
-                                  : t('settings.connections.retroRuntimeLoginButton')}
-                            </Button>
-                          </div>
-                        </SettingsRow>
-
-                        <SettingsRow
-                          label={t('settings.connections.retroApiKey')}
-                          description={t('settings.connections.retroApiKeyDesc')}
-                        >
-                          <div className="relative w-56">
-                            <KeyRound className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground-2" />
-                            <Input
-                              value={retroApiKey}
-                              onChange={(event) => setRetroApiKey(event.target.value)}
-                              className="h-8 pl-8 pr-8 text-xs"
-                              placeholder="API key"
-                              type={showRetroApiKey ? 'text' : 'password'}
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setShowRetroApiKey((current) => !current)}
-                              className="absolute right-1.5 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded text-muted-foreground-2 hover:bg-secondary hover:text-foreground"
-                              title={
-                                showRetroApiKey
-                                  ? t('settings.connections.hideSecret')
-                                  : t('settings.connections.showSecret')
-                              }
-                            >
-                              {showRetroApiKey ? (
-                                <EyeOff className="h-3.5 w-3.5" />
-                              ) : (
-                                <Eye className="h-3.5 w-3.5" />
-                              )}
-                            </button>
-                          </div>
-                        </SettingsRow>
-
-                        <SettingsRow
-                          label={t('settings.connections.retroWebSession')}
-                          description={
-                            retroWebCookie.trim()
-                              ? t('settings.connections.retroWebSessionDesc')
-                              : t('settings.connections.retroWebSessionMissingDesc')
-                          }
-                        >
-                          <Button
-                            type="button"
-                            variant={hasRetroWebSession ? 'outline' : 'secondary'}
-                            size="sm"
-                            onClick={handleRetroWebSessionLogin}
-                            disabled={isRetroWebSessionLoggingIn}
-                          >
-                            {isRetroWebSessionLoggingIn ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : hasRetroWebSession ? (
-                              <CheckCircle2 className="h-3.5 w-3.5" />
-                            ) : (
-                              <Globe2 className="h-3.5 w-3.5" />
-                            )}
-                            {isRetroWebSessionLoggingIn
-                              ? t('settings.connections.retroWebSessionLoggingIn')
-                              : hasRetroWebSession
-                                ? t('settings.connections.loggedIn')
-                                : t('settings.connections.retroWebSessionLogin')}
-                          </Button>
-                        </SettingsRow>
-
-                        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-                          <div className="min-w-0 flex-1 space-y-1">
-                            {retroStatus && (
-                              <p className="text-xs text-muted-foreground-2">{retroStatus}</p>
-                            )}
-                            {retroRuntimeStatus && (
-                              <p className="text-xs text-muted-foreground-2">
-                                {retroRuntimeStatus}
-                              </p>
-                            )}
-                            {retroWebSessionStatus && (
-                              <p className="text-xs text-muted-foreground-2">
-                                {retroWebSessionStatus}
-                              </p>
-                            )}
-                            {!hasRetroWebSession && (
-                              <p className="text-xs text-amber-500">
-                                {t('settings.connections.retroResetDeleteDisabled')}
-                              </p>
-                            )}
-                          </div>
-                          <Button
-                            type="button"
-                            variant={isRetroSaved ? 'outline' : 'default'}
-                            size="sm"
-                            onClick={saveRetroCredentials}
-                            disabled={isRetroSaved}
-                          >
-                            {isRetroSaved ? 'Saved' : 'Save'}
-                          </Button>
-                        </div>
-                      </>
-                    )
-                  ) : profile.kind === 'xbox' ? (
-                    <>
-                      <SettingsRow
-                        label={xboxProfile ? `${xboxProfile.gamertag} (${xboxProfile.gamerscore.toLocaleString()} G)` : 'Xbox Live'}
-                        description={
-                          xboxProfile
-                            ? `XUID: ${xboxProfile.xuid}${xboxProfile.accountTier ? ` · ${xboxProfile.accountTier}` : ''}`
-                            : 'Sign in with your Microsoft / Xbox account via OAuth (XAU/SISU) to read games and unlock achievements.'
-                        }
-                      >
-                        <div className="flex items-center gap-2">
-                          <Button
-                            type="button"
-                            variant={xboxProfile ? 'outline' : 'default'}
-                            size="sm"
-                            onClick={handleXboxOAuthLogin}
-                            disabled={isXboxLoggingIn}
-                          >
-                            {isXboxLoggingIn ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <Globe2 className="h-3.5 w-3.5" />
-                            )}
-                            {isXboxLoggingIn
-                              ? 'Signing in…'
-                              : xboxProfile
-                                ? 'Switch Account'
-                                : 'Sign in with Microsoft'}
-                          </Button>
-                          {xboxProfile && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={handleXboxLogout}
-                              disabled={isXboxLoggingIn}
-                            >
-                              Disconnect
-                            </Button>
-                          )}
-                        </div>
-                      </SettingsRow>
-
-                      <SettingsRow
-                        label="XBL3.0 Token (Optional)"
-                        description="Or paste an XBL3.0 x=... token directly if you prefer manual authentication."
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <Input
-                            type={showXboxXauth ? 'text' : 'password'}
-                            value={xboxXauthInput}
-                            onChange={(e) => setXboxXauthInput(e.target.value)}
-                            className="h-8 w-52 text-xs"
-                            placeholder="XBL3.0 x=..."
-                          />
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            onClick={() => setShowXboxXauth((v) => !v)}
-                          >
-                            {showXboxXauth ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            onClick={handleXboxXauthLogin}
-                            disabled={isXboxLoggingIn || !xboxXauthInput.trim()}
-                          >
-                            Connect
-                          </Button>
-                        </div>
-                      </SettingsRow>
-
-                      {xboxStatus && (
-                        <div className="px-4 py-2.5">
-                          <p className="text-xs text-muted-foreground-2">{xboxStatus}</p>
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <SettingsRow
-                      label={t('settings.connections.hydraDbPathTitle')}
-                      description={hydraDefaultPath || '--'}
-                    >
-                      <div className="flex items-center gap-2">
-                        <Input
-                          value={hydraDbPath}
-                          onChange={async (event) => {
-                            const value = event.target.value;
-                            setHydraDbPath(value);
-                            await saveSettings({ hydraDbPath: value });
-                            window.dispatchEvent(new Event('settings-saved'));
-                          }}
-                          className="h-8 w-56 text-xs"
-                          placeholder={hydraDefaultPath || '~/.config/hydralauncher/hydra-db'}
-                        />
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon-sm"
-                          onClick={async () => {
-                            setIsHydraSelecting(true);
-                            try {
-                              const selected = await invoke<string | null>('pick_folder');
-                              if (selected) {
-                                setHydraDbPath(selected);
-                                await saveSettings({ hydraDbPath: selected });
-                                window.dispatchEvent(new Event('settings-saved'));
-                              }
-                            } catch (error) {
-                              console.error('Failed to pick folder:', error);
-                            } finally {
-                              setIsHydraSelecting(false);
-                            }
-                          }}
-                          disabled={isHydraSelecting}
-                          title={t('settings.connections.hydraSelectFolder')}
-                        >
-                          {isHydraSelecting ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <FolderOpen className="h-3.5 w-3.5" />
-                          )}
-                        </Button>
-                        {hydraDbPath && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={async () => {
-                              setHydraDbPath('');
-                              await saveSettings({ hydraDbPath: '' });
-                              window.dispatchEvent(new Event('settings-saved'));
-                            }}
-                          >
-                            {t('settings.connections.hydraResetDefault')}
-                          </Button>
-                        )}
-                      </div>
-                    </SettingsRow>
-                  )}
+                >
+                  {profile.avatarUrl ? (
+                    <img
+                      key={profile.avatarUrl}
+                      src={profile.avatarUrl}
+                      alt={profile.displayName}
+                      className="h-full w-full object-cover"
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).style.display = 'none';
+                        (e.currentTarget.nextElementSibling as HTMLElement | null)?.classList.remove('hidden');
+                      }}
+                    />
+                  ) : null}
+                  <span className={cn('text-xs', profile.avatarUrl && 'hidden')}>
+                    {profile.avatarInitials}
+                  </span>
                 </div>
-              </AccordionCard>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="shrink-0 text-muted-foreground-2">
+                      {getServiceIcon(profile.kind)}
+                    </span>
+                    <span className="truncate text-sm font-medium text-foreground">
+                      {profile.displayName}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground-2">
+                    {SERVICE_META[profile.kind].subtitle}
+                  </p>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {profile.kind === 'steam' && subAccounts.length > 0 && (
+                    <StatusBadge variant="default" className="tabular-nums">
+                      +{subAccounts.length}
+                    </StatusBadge>
+                  )}
+                  <StatusBadge variant={connected ? 'success' : 'muted'}>
+                    {connected
+                      ? t('settings.connections.loggedIn')
+                      : profile.available
+                        ? 'Offline'
+                        : t('settings.connections.unavailable')}
+                  </StatusBadge>
+                </div>
+              </button>
             );
           })}
         </div>
+      </SettingsSection>
+
+      <SettingsSection title={SERVICE_META[selectedKind].title}>
+        <SettingsPanel>
+          {selectedKind === 'steam' && (
+            <SteamConnectionPanel
+              available={activeProfile?.available ?? false}
+              subAccounts={subAccounts}
+              disclaimerAccepted={steamDisclaimerAccepted}
+              onAcceptDisclaimer={acceptSteamDisclaimer}
+              steamIntegrationEnabled={steamIntegrationEnabled}
+              setSteamIntegrationEnabled={setSteamIntegrationEnabled}
+              steamAchievementSource={steamAchievementSource}
+              setSteamAchievementSource={setSteamAchievementSource}
+              hideSteamGamesWithoutAchievements={hideSteamGamesWithoutAchievements}
+              setHideSteamGamesWithoutAchievements={setHideSteamGamesWithoutAchievements}
+              steamLibPath={steamLibPath}
+              steamDllPath={steamDllPath}
+              isSteamMissing={isSteamMissing}
+              steamFailureReason={steamFailureReason}
+              isSelectingVdf={isSelectingVdf}
+              isSelectingDll={isSelectingDll}
+              isRetryingConnection={isRetryingConnection}
+              onPickVdf={handlePickVdf}
+              onPickDll={handlePickDll}
+              onRetryConnection={async () => {
+                setIsRetryingConnection(true);
+                await refreshAvailability();
+                setIsRetryingConnection(false);
+              }}
+            />
+          )}
+
+          {selectedKind === 'hydra' && (
+            <HydraConnectionPanel
+              available={activeProfile?.available ?? false}
+              hydraDbPath={hydraDbPath}
+              setHydraDbPath={setHydraDbPath}
+              hydraDefaultPath={hydraDefaultPath}
+            />
+          )}
+
+          {selectedKind === 'retroachievements' && (
+            <RetroConnectionPanel
+              disclaimerAccepted={retroDisclaimerAccepted}
+              onAcceptDisclaimer={acceptRetroDisclaimer}
+              retroUsername={retroUsername}
+              setRetroUsername={setRetroUsername}
+              retroApiKey={retroApiKey}
+              setRetroApiKey={setRetroApiKey}
+              retroRuntimePassword={retroRuntimePassword}
+              setRetroRuntimePassword={setRetroRuntimePassword}
+              hasRetroRuntimeToken={hasRetroRuntimeToken}
+              isRetroRuntimeLoggingIn={isRetroRuntimeLoggingIn}
+              onRetroRuntimeLogin={handleRetroRuntimeLogin}
+              retroWebCookie={retroWebCookie}
+              isRetroWebSessionLoggingIn={isRetroWebSessionLoggingIn}
+              onRetroWebSessionLogin={handleRetroWebSessionLogin}
+              retroStatus={retroStatus}
+              retroRuntimeStatus={retroRuntimeStatus}
+              retroWebSessionStatus={retroWebSessionStatus}
+              isRetroSaved={isRetroSaved}
+              onSaveCredentials={saveRetroCredentials}
+            />
+          )}
+
+          {selectedKind === 'xbox' && (
+            <XboxConnectionPanel
+              xboxProfile={xboxProfile}
+              isXboxLoggingIn={isXboxLoggingIn}
+              xboxXauthInput={xboxXauthInput}
+              setXboxXauthInput={setXboxXauthInput}
+              xboxStatus={xboxStatus}
+              onOAuthLogin={handleXboxOAuthLogin}
+              onXauthLogin={handleXboxXauthLogin}
+              onLogout={handleXboxLogout}
+            />
+          )}
+        </SettingsPanel>
       </SettingsSection>
     </SettingsPage>
   );
