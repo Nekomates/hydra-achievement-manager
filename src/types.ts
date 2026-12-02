@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 
-export type ApiSource = 'steam' | 'hydra' | 'retroachievements';
+export type ApiSource = 'steam' | 'hydra' | 'retroachievements' | 'xbox';
 export type SteamAchievementSource = 'steamworks' | 'steamapi';
 
 export type SidebarGameScale = 'sm' | 'md' | 'lg';
@@ -20,6 +20,8 @@ export interface SteamSearchResult {
   name: string;
   achievementsTotal: number;
   source?: ApiSource;
+  serviceConfigId?: string | null;
+  isXbox360?: boolean;
   consoleName?: string | null;
   imageUrl?: string | null;
   logoUrl?: string | null;
@@ -98,7 +100,7 @@ export interface GameAchievements {
   achievements: AchievementEntry[];
   lastModified: Date | number;
   directory: string;
-  source?: 'hydra' | 'steam' | 'both' | 'retroachievements';
+  source?: 'hydra' | 'steam' | 'both' | 'retroachievements' | 'xbox';
   name?: string;
   imageUrl?: string | null;
   logoUrl?: string | null;
@@ -219,4 +221,52 @@ export interface SteamAchievementData {
 export interface SteamUserInfo {
   userId: string;
   userName: string;
+}
+
+
+export interface XboxConnectionProfile {
+  xuid: string;
+  gamertag: string;
+  gamerscore: number;
+  gamerpicUrl?: string | null;
+  accountTier?: string | null;
+  available: boolean;
+}
+
+export interface XboxGame {
+  titleId: string;
+  name: string;
+  serviceConfigId: string;
+  displayImage?: string | null;
+  achievementsCurrent: number;
+  achievementsTotal: number;
+  currentGamerscore: number;
+  totalGamerscore: number;
+  lastTimePlayed?: number | null;
+  devices: string[];
+  isXbox360: boolean;
+}
+
+export interface XboxAchievement {
+  id: string;
+  serviceConfigId: string;
+  name: string;
+  description: string;
+  lockedDescription: string;
+  icon: string;
+  progressState: string;
+  achieved: boolean;
+  unlockTime?: number | null;
+  gamerscore: number;
+  rarityPercentage: number;
+  rarityCategory: string;
+  isSecret: boolean;
+  isEventBased: boolean;
+  isUnlockable: boolean;
+}
+
+export interface XboxUnlockResult {
+  unlocked: number;
+  skipped: number;
+  message: string;
 }

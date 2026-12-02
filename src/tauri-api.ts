@@ -13,6 +13,10 @@ import {
   RetroAchievementsWebSessionLogin,
   SteamAchievementData,
   SteamSearchResult,
+  XboxAchievement,
+  XboxConnectionProfile,
+  XboxGame,
+  XboxUnlockResult,
 } from "./types";
 
 const inFlightAchievementRequests = new Map<string, Promise<any>>();
@@ -616,6 +620,35 @@ export const getRetroAchievementsGameAchievements = (gameId: number) => {
   );
   return request;
 };
+
+export const loginXboxOAuth = () =>
+  invoke<XboxConnectionProfile>("login_xbox_oauth");
+
+export const loginXboxWithXauth = (xauth: string) =>
+  invoke<XboxConnectionProfile>("login_xbox_with_xauth", { xauth });
+
+export const logoutXbox = () =>
+  invoke<void>("logout_xbox");
+
+export const getXboxConnectionProfile = () =>
+  invoke<XboxConnectionProfile | null>("get_xbox_connection_profile");
+
+export const getXboxLibraryGames = () =>
+  invoke<XboxGame[]>("get_xbox_library_games");
+
+export const getXboxGameAchievements = (titleId: string, prefer360 = false) =>
+  invoke<XboxAchievement[]>("get_xbox_game_achievements", { titleId, prefer360 });
+
+export const unlockXboxAchievements = (
+  titleId: string,
+  serviceConfigId: string,
+  achievementIds: string[],
+) =>
+  invoke<XboxUnlockResult>("unlock_xbox_achievements", {
+    titleId,
+    serviceConfigId,
+    achievementIds,
+  });
 
 // Steam Integration
 export const isSteamAvailable = () => invoke<boolean>("is_steam_available");
