@@ -12,6 +12,7 @@ import {
   isSteamAvailable,
   onAchievementsUpdated
 } from '../tauri-api';
+import { runWithConcurrency } from '../lib/async-pool';
 
 interface RecentGame {
   gameId: string;
@@ -237,21 +238,26 @@ export const MonitoredAchievementsProvider: React.FC<{ children: React.ReactNode
     setIsLoading(true);
     const unlistenPromise = setupListener();
     
-    Promise.all([fetchInitial(), setupSteam()]).then(() => {
+    void fetchInitial().finally(() => {
       setIsLoading(false);
-    }).catch(() => {
-      setIsLoading(false);
+    });
+    void setupSteam().catch((error) => {
+      console.error('[Steam Integration] Setup failed:', error);
     });
 
     // Listen for manual achievement updates (from unlock command)
     const achievementsUnlistenPromise = onAchievementsUpdated(() => {
       console.log('[Achievements Update] Received update event, refreshing data...');
       if (steamIntegrationEnabled) {
-        getSteamGames().then(updated => {
-          setSteamGames(updated);
-        });
+        getSteamGames()
+          .then(updated => {
+            setSteamGames(updated);
+          })
+          .catch((error) => {
+            console.error('[Steam Integration] Refresh failed:', error);
+          });
       }
-      fetchInitial();
+      void fetchInitial();
     });
 
     return () => {
@@ -376,20 +382,18 @@ export const MonitoredAchievementsProvider: React.FC<{ children: React.ReactNode
           .map(g => g.gameId);
         const achievementsToFetch: Record<string, number> = {};
 
-        for (const gameId of recentGameIds) {
-          if (fetchedGameAchievementsRef.current.has(gameId)) {
-            continue;
-          }
+        const pendingIds = recentGameIds.filter(id => !fetchedGameAchievementsRef.current.has(id));
+        await runWithConcurrency(pendingIds, 4, async (gameId) => {
           try {
             const gameAchievements = await getGameAchievements(gameId);
             achievementsToFetch[gameId] = gameAchievements.achievements.length;
-            fetchedGameAchievementsRef.current.add(gameId);
           } catch (error) {
             console.error(`Error fetching achievements for game ${gameId}:`, error);
             achievementsToFetch[gameId] = 0;
+          } finally {
             fetchedGameAchievementsRef.current.add(gameId);
           }
-        }
+        });
 
         if (Object.keys(achievementsToFetch).length > 0) {
           setGameAchievementsFromAPI(prev => ({ ...prev, ...achievementsToFetch }));
@@ -409,8 +413,7 @@ export const MonitoredAchievementsProvider: React.FC<{ children: React.ReactNode
 
         if (gamesToFetch.length === 0) return;
 
-        // Fetch in parallel
-        await Promise.all(gamesToFetch.map(async (game) => {
+        await runWithConcurrency(gamesToFetch, 4, async (game) => {
           try {
             const gameAchievements = (await getAchievementsForGameSource(game.gameId, true)).achievements;
             const currentCount = gameAchievements.filter((a: any) => a.achieved).length;
@@ -425,7 +428,7 @@ export const MonitoredAchievementsProvider: React.FC<{ children: React.ReactNode
           } catch (error) {
             console.error(`Error fetching Steam achievements for game ${game.gameId}:`, error);
           }
-        }));
+        });
       }
     };
 

@@ -221,108 +221,143 @@ const LibraryContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void
       } catch { /* ignore bad cache */ }
     }
 
-    // Always try to fetch fresh data
-    setIsLoading(true);
+    // Fetch each source independently so a slow/failing backend never blocks the others
+    setIsLoading(!cached);
     setError(null);
 
-    Promise.all([
-      getAllSteamLibraryGames().catch((err) => {
-        console.error('[Library] Failed to load Steam library:', err);
-        return [] as SteamLibraryGame[];
-      }),
-      getHydraLibraryGames().catch((err) => {
-        console.error('[Library] Failed to load Hydra library:', err);
-        return [] as HydraLibraryGame[];
-      }),
-      getRetroAchievementsLibraryGames().catch((err) => {
-        console.error('[Library] Failed to load RetroAchievements library:', err);
-        return [] as any[];
-      }),
-      getXboxLibraryGames().catch(() => [] as any[]),
-    ])
-      .then(([steamGames, hydraGames, retroGames, xboxGames]) => {
-        console.log(`[Library] Steam: ${steamGames.length}, Hydra: ${hydraGames.length}, RetroAchievements: ${retroGames.length}, Xbox: ${xboxGames.length}`);
+    const sources: {
+      steam: SteamLibraryGame[];
+      hydra: HydraLibraryGame[];
+      retro: any[];
+      xbox: any[];
+    } = {
+      steam: [],
+      hydra: [],
+      retro: [],
+      xbox: [],
+    };
+    let pendingSources = 4;
 
-        const steamMap = new Map<string, SteamLibraryGame>();
-        for (const game of steamGames) {
-          steamMap.set(game.gameId, game);
-        }
+    const rebuildMerged = (hasNewItems: boolean) => {
+      pendingSources -= 1;
 
-        const merged = [...steamGames];
-        for (const hg of hydraGames) {
-          if (hg.isDeleted) continue;
-          if (hg.shop !== 'steam') continue;
-          if (!hg.objectId) continue;
+      const steamMap = new Map<string, SteamLibraryGame>();
+      const clonedSteam = sources.steam.map((g) => ({ ...g }));
+      for (const game of clonedSteam) {
+        steamMap.set(game.gameId, game);
+      }
 
-          const existingSteam = steamMap.get(hg.objectId);
-          if (existingSteam) {
-            if (existingSteam.achievementsTotal === 0 && (hg.achievementCount || 0) > 0) {
-              existingSteam.achievementsTotal = hg.achievementCount || 0;
-            }
-            if (existingSteam.achievementsCurrent === 0 && (hg.unlockedAchievementCount || 0) > 0) {
-              existingSteam.achievementsCurrent = hg.unlockedAchievementCount || 0;
-            }
-            continue;
+      const merged = [...clonedSteam];
+      for (const hg of sources.hydra) {
+        if (hg.isDeleted) continue;
+        if (hg.shop !== 'steam') continue;
+        if (!hg.objectId) continue;
+
+        const existingSteam = steamMap.get(hg.objectId);
+        if (existingSteam) {
+          if (existingSteam.achievementsTotal === 0 && (hg.achievementCount || 0) > 0) {
+            existingSteam.achievementsTotal = hg.achievementCount || 0;
           }
-
-          merged.push({
-            gameId: hg.objectId,
-            name: hg.title,
-            achievementsTotal: hg.achievementCount || 0,
-            achievementsCurrent: hg.unlockedAchievementCount || 0,
-            source: 'hydra',
-            installed: false,
-            playtimeForever: hg.playTimeInMilliseconds
-              ? Math.floor(hg.playTimeInMilliseconds / 60000)
-              : undefined,
-            rtimeLastPlayed: hg.lastTimePlayed
-              ? Math.floor(new Date(hg.lastTimePlayed).getTime() / 1000)
-              : undefined,
-            imgIconUrl: hg.iconUrl || undefined,
-          });
+          if (existingSteam.achievementsCurrent === 0 && (hg.unlockedAchievementCount || 0) > 0) {
+            existingSteam.achievementsCurrent = hg.unlockedAchievementCount || 0;
+          }
+          continue;
         }
 
-        for (const rg of retroGames) {
-          const rgId = String(rg.id);
-          if (steamMap.has(rgId)) continue;
+        merged.push({
+          gameId: hg.objectId,
+          name: hg.title,
+          achievementsTotal: hg.achievementCount || 0,
+          achievementsCurrent: hg.unlockedAchievementCount || 0,
+          source: 'hydra',
+          installed: false,
+          playtimeForever: hg.playTimeInMilliseconds
+            ? Math.floor(hg.playTimeInMilliseconds / 60000)
+            : undefined,
+          rtimeLastPlayed: hg.lastTimePlayed
+            ? Math.floor(new Date(hg.lastTimePlayed).getTime() / 1000)
+            : undefined,
+          imgIconUrl: hg.iconUrl || undefined,
+        });
+      }
 
-          merged.push({
-            gameId: rgId,
-            name: rg.title,
-            achievementsTotal: rg.achievementsTotal || 0,
-            achievementsCurrent: rg.achievementsCurrent || 0,
-            source: 'retroachievements',
-            consoleName: rg.consoleName || null,
-            imageBoxArt: rg.imageBoxArt || null,
-            imageIcon: rg.imageIcon || null,
-          });
-        }
+      for (const rg of sources.retro) {
+        merged.push({
+          gameId: String(rg.id),
+          name: rg.title,
+          achievementsTotal: rg.achievementsTotal || 0,
+          achievementsCurrent: rg.achievementsCurrent || 0,
+          source: 'retroachievements',
+          consoleName: rg.consoleName || null,
+          imageBoxArt: rg.imageBoxArt || null,
+          imageIcon: rg.imageIcon || null,
+        });
+      }
 
-        for (const xg of xboxGames) {
-          merged.push({
-            gameId: xg.titleId,
-            name: xg.name,
-            achievementsTotal: xg.achievementsTotal || 0,
-            achievementsCurrent: xg.achievementsCurrent || 0,
-            source: 'xbox',
-            rtimeLastPlayed: xg.lastTimePlayed || undefined,
-            imageBoxArt: xg.displayImage || null,
-            serviceConfigId: xg.serviceConfigId,
-            isXbox360: xg.isXbox360,
-          });
-        }
+      for (const xg of sources.xbox) {
+        merged.push({
+          gameId: xg.titleId,
+          name: xg.name,
+          achievementsTotal: xg.achievementsTotal || 0,
+          achievementsCurrent: xg.achievementsCurrent || 0,
+          source: 'xbox',
+          rtimeLastPlayed: xg.lastTimePlayed || undefined,
+          imageBoxArt: xg.displayImage || null,
+          serviceConfigId: xg.serviceConfigId,
+          isXbox360: xg.isXbox360,
+        });
+      }
 
-        console.log(`[Library] Merged: ${merged.length} total`);
-
+      if (merged.length > 0 || pendingSources <= 0) {
         setLibraryGames(merged);
-        localStorage.setItem(CACHE_KEY, JSON.stringify(merged));
+        if (pendingSources <= 0) {
+          console.log(`[Library] Steam: ${sources.steam.length}, Hydra: ${sources.hydra.length}, RetroAchievements: ${sources.retro.length}, Xbox: ${sources.xbox.length} -> Merged: ${merged.length}`);
+          localStorage.setItem(CACHE_KEY, JSON.stringify(merged));
+        }
+      }
+      if (hasNewItems || pendingSources <= 0) {
+        setIsLoading(false);
+      }
+    };
+
+    getAllSteamLibraryGames()
+      .then((res) => {
+        sources.steam = res;
+        rebuildMerged(res.length > 0);
       })
       .catch((err) => {
-        console.error('[Library] Fetch failed, using cache:', err);
-        setError(String(err));
+        console.error('[Library] Failed to load Steam library:', err);
+        rebuildMerged(false);
+      });
+
+    getHydraLibraryGames()
+      .then((res) => {
+        sources.hydra = res;
+        rebuildMerged(res.length > 0);
       })
-      .finally(() => {
-        setIsLoading(false);
+      .catch((err) => {
+        console.error('[Library] Failed to load Hydra library:', err);
+        rebuildMerged(false);
+      });
+
+    getRetroAchievementsLibraryGames()
+      .then((res) => {
+        sources.retro = res;
+        rebuildMerged(res.length > 0);
+      })
+      .catch((err) => {
+        console.error('[Library] Failed to load RetroAchievements library:', err);
+        rebuildMerged(false);
+      });
+
+    getXboxLibraryGames()
+      .then((res) => {
+        sources.xbox = res;
+        rebuildMerged(res.length > 0);
+      })
+      .catch((err) => {
+        console.error('[Library] Failed to load Xbox library:', err);
+        rebuildMerged(false);
       });
   }, []);
 

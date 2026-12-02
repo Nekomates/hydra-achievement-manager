@@ -272,11 +272,16 @@ const GamesContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void; 
   useEffect(() => {
     let cancelled = false;
     setIsRetroGamesLoading(true);
-    Promise.all([
-      getRetroAchievementsRecentGames().catch(() => []),
-      getXboxLibraryGames().catch(() => []),
-    ])
-      .then(([raItems, xbItems]) => {
+    let pending = 2;
+    const markSettled = (hasItems: boolean) => {
+      pending -= 1;
+      if (!cancelled && (hasItems || pending <= 0)) {
+        setIsRetroGamesLoading(false);
+      }
+    };
+
+    getRetroAchievementsRecentGames()
+      .then((raItems) => {
         if (cancelled) return;
         setRetroGames(raItems.map((game) => ({
           gameId: String(game.id),
@@ -291,6 +296,16 @@ const GamesContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void; 
           imageUrl: game.imageBoxArt,
           logoUrl: game.imageIcon,
         })));
+        markSettled(raItems.length > 0);
+      })
+      .catch((err) => {
+        console.error('[Games] Failed to load RetroAchievements recent games:', err);
+        markSettled(false);
+      });
+
+    getXboxLibraryGames()
+      .then((xbItems) => {
+        if (cancelled) return;
         setXboxGames(xbItems.slice(0, 50).map((xg) => ({
           gameId: xg.titleId,
           name: xg.name,
@@ -304,10 +319,13 @@ const GamesContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void; 
           serviceConfigId: xg.serviceConfigId,
           isXbox360: xg.isXbox360,
         })));
+        markSettled(xbItems.length > 0);
       })
-      .finally(() => {
-        if (!cancelled) setIsRetroGamesLoading(false);
+      .catch((err) => {
+        console.error('[Games] Failed to load Xbox library games:', err);
+        markSettled(false);
       });
+
     return () => {
       cancelled = true;
     };
