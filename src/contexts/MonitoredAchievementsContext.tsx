@@ -3,16 +3,16 @@ import { GameAchievements } from '../types';
 import { useTheme } from './ThemeContext';
 import {
   onAchievementsUpdate,
-  requestAchievements,
-  getGameNames,
-  getGameAchievements,
-  getAchievementsForGameSource,
   onSteamGamesUpdate,
-  getSteamGames,
   isSteamAvailable,
-  onAchievementsUpdated
+  onAchievementsUpdated,
+  syncMonitoredHub,
+  onMonitoredLocalUpdated,
+  onMonitoredNamesUpdated,
+  onMonitoredApiTotalsUpdated,
+  onMonitoredSteamUpdated,
+  onMonitoredSteamCountsUpdated,
 } from '../tauri-api';
-import { runWithConcurrency } from '../lib/async-pool';
 
 interface RecentGame {
   gameId: string;
@@ -152,123 +152,68 @@ export const MonitoredAchievementsProvider: React.FC<{ children: React.ReactNode
     setDuplicateGames(duplicates);
   }, [allGames, gameNames]);
 
-  const setupListener = async () => {
-    const unlisten = await onAchievementsUpdate((updatedGames: GameAchievements[]) => {
-      setAllGames(prev => {
-        if (isRefreshingLocalGamesRef.current && updatedGames.length === 0 && prev.length > 0) {
-          console.log('[JS] Ignoring transient empty achievements update during active refresh');
-          return prev;
-        }
-
-        if (prev.length !== updatedGames.length) {
-          console.log('[JS] Received achievements update from Rust (count changed):', updatedGames.length, 'games');
-          return updatedGames;
-        }
-
-        for (let i = 0; i < prev.length; i++) {
-          if (prev[i].gameId !== updatedGames[i].gameId ||
-              prev[i].directory !== updatedGames[i].directory ||
-              prev[i].achievements.length !== updatedGames[i].achievements.length) {
-            console.log('[JS] Received achievements update from Rust (content changed):', updatedGames.length, 'games');
-            return updatedGames;
-          }
-        }
-
-        return prev;
-      });
-    });
-    return unlisten;
-  };
-
-  const fetchInitial = async () => {
+  const triggerSync = async () => {
     isRefreshingLocalGamesRef.current = true;
     try {
-      const gamesResult = await requestAchievements();
-      if (Array.isArray(gamesResult)) {
-        console.log('[JS] Games received from confirmed request:', gamesResult.length);
-        setAllGames(gamesResult);
-      }
-    } catch (error) {
-      console.error('[JS] Failed to refresh local achievements; keeping previous games:', error);
+      await syncMonitoredHub();
     } finally {
       isRefreshingLocalGamesRef.current = false;
     }
   };
 
-  const setupSteam = async () => {
-    if (!steamIntegrationEnabled) {
-      console.log('[Steam Integration] Disabled in settings');
-      setIsSteamLoaded(false);
-      setSteamGames([]);
-      if (steamUnlistenRef.current) {
-        steamUnlistenRef.current();
-        steamUnlistenRef.current = null;
-      }
-      return null;
-    }
-
-    const available = await isSteamAvailable().catch(() => false);
-    if (!available) {
-      console.log('[Steam Integration] Steamworks unavailable; loading Steam games via local/Web API fallback');
-    } else {
-      console.log('[Steam Integration] Enabled and available');
-    }
-
-    try {
-      const initialSteamGames = await getSteamGames();
-      setSteamGames(initialSteamGames);
-      setIsSteamLoaded(true);
-
-      if (!steamUnlistenRef.current) {
-        const unlisten = await onSteamGamesUpdate((updated: any[]) => {
-          setSteamGames(updated);
-        });
-        steamUnlistenRef.current = unlisten;
-      }
-      return steamUnlistenRef.current;
-    } catch (error) {
-      console.error('[Steam Integration] Failed to load Steam games:', error);
-      setIsSteamLoaded(false);
-    }
-    return null;
-  };
-
   useEffect(() => {
-    console.log('Setting up achievements listener');
     setIsLoading(true);
-    const unlistenPromise = setupListener();
-    
-    void fetchInitial().finally(() => {
-      setIsLoading(false);
-    });
-    void setupSteam().catch((error) => {
-      console.error('[Steam Integration] Setup failed:', error);
-    });
+    const unlisteners: Array<Promise<() => void>> = [
+      onAchievementsUpdate((updatedGames: GameAchievements[]) => {
+        setAllGames(prev => {
+          if (isRefreshingLocalGamesRef.current && updatedGames.length === 0 && prev.length > 0) {
+            return prev;
+          }
+          if (prev.length !== updatedGames.length) return updatedGames;
+          for (let i = 0; i < prev.length; i++) {
+            if (prev[i].gameId !== updatedGames[i].gameId ||
+                prev[i].directory !== updatedGames[i].directory ||
+                prev[i].achievements.length !== updatedGames[i].achievements.length) {
+              return updatedGames;
+            }
+          }
+          return prev;
+        });
+      }),
+      onMonitoredLocalUpdated((localGames: GameAchievements[]) => {
+        setAllGames(localGames);
+        setIsLoading(false);
+      }),
+      onMonitoredNamesUpdated((names) => {
+        setGameNames(prev => ({ ...prev, ...names }));
+      }),
+      onMonitoredApiTotalsUpdated((totals) => {
+        setGameAchievementsFromAPI(prev => ({ ...prev, ...totals }));
+      }),
+      onMonitoredSteamUpdated((updated) => {
+        setSteamGames(updated);
+        setIsSteamLoaded(true);
+      }),
+      onSteamGamesUpdate((updated: any[]) => {
+        setSteamGames(updated);
+        setIsSteamLoaded(true);
+      }),
+      onMonitoredSteamCountsUpdated((counts) => {
+        setSteamGameAchievements(prev => ({ ...prev, ...counts }));
+      }),
+      onAchievementsUpdated(() => {
+        void triggerSync();
+      }),
+    ];
 
-    // Listen for manual achievement updates (from unlock command)
-    const achievementsUnlistenPromise = onAchievementsUpdated(() => {
-      console.log('[Achievements Update] Received update event, refreshing data...');
-      if (steamIntegrationEnabled) {
-        getSteamGames()
-          .then(updated => {
-            setSteamGames(updated);
-          })
-          .catch((error) => {
-            console.error('[Steam Integration] Refresh failed:', error);
-          });
-      }
-      void fetchInitial();
-    });
+    void triggerSync();
 
     return () => {
-      unlistenPromise.then(u => u());
-      achievementsUnlistenPromise.then(u => u());
-      if (steamUnlistenRef.current) {
-        steamUnlistenRef.current();
-        steamUnlistenRef.current = null;
+      for (const p of unlisteners) {
+        p.then(u => u()).catch(() => {});
       }
     };
-  }, [steamIntegrationEnabled]);
+  }, []);
 
   // Retry Steam auto-connect when integration is enabled but Steam starts after app launch.
   useEffect(() => {
@@ -280,7 +225,7 @@ export const MonitoredAchievementsProvider: React.FC<{ children: React.ReactNode
         steamSetupInProgressRef.current = true;
         const available = await isSteamAvailable();
         if (!available) return;
-        await setupSteam();
+        await syncMonitoredHub();
       } catch (error) {
         console.error('[Steam Integration] Auto-retry failed:', error);
       } finally {
@@ -303,11 +248,12 @@ export const MonitoredAchievementsProvider: React.FC<{ children: React.ReactNode
               loadedSettings.steamApiKey ||
               loadedSettings.steamDisclaimerAccepted
             );
-            console.log('[Steam Integration] Loading setting:', {
-              steamIntegrationEnabled: loadedSettings.steamIntegrationEnabled,
-              hasSteamAccountConfigured,
-            });
             setSteamIntegrationEnabled(hasSteamAccountConfigured);
+            if (!hasSteamAccountConfigured) {
+              setSteamGames([]);
+              setSteamGameAchievements({});
+              setIsSteamLoaded(false);
+            }
           }
           if (loadedSettings?.steamAchievementSource) {
             const newSource = loadedSettings.steamAchievementSource === 'api' ? 'steamapi' : loadedSettings.steamAchievementSource;
@@ -328,112 +274,15 @@ export const MonitoredAchievementsProvider: React.FC<{ children: React.ReactNode
     loadSteamIntegrationSetting();
 
     const handleSettingsChange = () => {
-      console.log('[Steam Integration] Settings changed, reloading...');
       loadSteamIntegrationSetting();
+      void triggerSync();
     };
 
     window.addEventListener('settings-saved', handleSettingsChange);
-
     return () => {
       window.removeEventListener('settings-saved', handleSettingsChange);
     };
-  }, [steamIntegrationEnabled]);
-
-  useEffect(() => {
-    if (!steamIntegrationEnabled) {
-      setSteamGames([]);
-      setSteamGameAchievements({});
-      setIsSteamLoaded(false);
-    }
-  }, [steamIntegrationEnabled]);
-
-  useEffect(() => {
-    const fetchNames = async () => {
-      if (allGames.length > 0) {
-        const missingIds = allGames
-          .map(g => g.gameId)
-          .filter(id => !gameNames[id]);
-
-        if (missingIds.length === 0) return;
-
-        try {
-          const names = await getGameNames(missingIds);
-          setGameNames(prev => ({ ...prev, ...names }));
-        } catch (error) {
-          console.error('Error fetching game names:', error);
-        }
-      }
-    };
-
-    fetchNames();
-  }, [allGames]);
-
-  // Fetch achievements from API for recent games
-  useEffect(() => {
-    const fetchAchievementsFromAPI = async () => {
-      if (games.length > 0) {
-        const recentGameIds = [...games]
-          .sort((a, b) => {
-            const timeA = typeof a.lastModified === 'number' ? a.lastModified * 1000 : new Date(a.lastModified).getTime();
-            const timeB = typeof b.lastModified === 'number' ? b.lastModified * 1000 : new Date(b.lastModified).getTime();
-            return timeB - timeA;
-          })
-          .slice(0, 10)
-          .map(g => g.gameId);
-        const achievementsToFetch: Record<string, number> = {};
-
-        const pendingIds = recentGameIds.filter(id => !fetchedGameAchievementsRef.current.has(id));
-        await runWithConcurrency(pendingIds, 4, async (gameId) => {
-          try {
-            const gameAchievements = await getGameAchievements(gameId);
-            achievementsToFetch[gameId] = gameAchievements.achievements.length;
-          } catch (error) {
-            console.error(`Error fetching achievements for game ${gameId}:`, error);
-            achievementsToFetch[gameId] = 0;
-          } finally {
-            fetchedGameAchievementsRef.current.add(gameId);
-          }
-        });
-
-        if (Object.keys(achievementsToFetch).length > 0) {
-          setGameAchievementsFromAPI(prev => ({ ...prev, ...achievementsToFetch }));
-        }
-      }
-    };
-
-    fetchAchievementsFromAPI();
-  }, [games]);
-
-  // Fetch achievements for Steam games separately
-  useEffect(() => {
-    const fetchSteamGameAchievements = async () => {
-      if (steamGames.length > 0) {
-        // Only fetch for games we haven't fetched yet
-        const gamesToFetch = steamGames.filter(g => !steamGameAchievements[g.gameId]);
-
-        if (gamesToFetch.length === 0) return;
-
-        await runWithConcurrency(gamesToFetch, 4, async (game) => {
-          try {
-            const gameAchievements = (await getAchievementsForGameSource(game.gameId, true)).achievements;
-            const currentCount = gameAchievements.filter((a: any) => a.achieved).length;
-
-            setSteamGameAchievements(prev => ({
-              ...prev,
-              [game.gameId]: {
-                current: currentCount,
-                total: gameAchievements.length
-              }
-            }));
-          } catch (error) {
-            console.error(`Error fetching Steam achievements for game ${game.gameId}:`, error);
-          }
-        });
-      }
-    };
-
-    fetchSteamGameAchievements();
-  }, [steamGames, steamAchievementSource]); // No 'steamGameAchievements' dependency to avoid infinite loop if we update state inside
+  }, []);
 
   const openDirectorySelection = (gameId: string) => {
     const duplicate = duplicateGames.find(d => d.gameId === gameId);
@@ -647,7 +496,7 @@ export const MonitoredAchievementsProvider: React.FC<{ children: React.ReactNode
       closeDirectorySelection,
       selectDirectory,
       manuallyUpdateGame,
-      forceRefresh: fetchInitial
+      forceRefresh: triggerSync
     }}>
       {children}
     </MonitoredAchievementsContext.Provider>

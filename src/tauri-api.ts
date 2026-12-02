@@ -83,6 +83,14 @@ export const requestAchievements = async () => {
   }
 };
 
+export const syncMonitoredHub = async () => {
+  try {
+    await invoke("sync_monitored_hub");
+  } catch (error) {
+    console.error("Failed to sync monitored hub:", error);
+  }
+};
+
 export const getGameNameBackend = (gameId: string) =>
   invoke<string>("get_game_name", { gameId });
 
@@ -491,6 +499,46 @@ export const onAchievementsUpdated = (
 ): Promise<UnlistenFn> => {
   return listen("achievements-updated", () => {
     callback();
+  });
+};
+
+export const onMonitoredLocalUpdated = (
+  callback: (games: any[]) => void,
+): Promise<UnlistenFn> => {
+  return listen("monitored-local-updated", (event) => {
+    callback(event.payload as any[]);
+  });
+};
+
+export const onMonitoredNamesUpdated = (
+  callback: (names: Record<string, string>) => void,
+): Promise<UnlistenFn> => {
+  return listen("monitored-names-updated", (event) => {
+    callback(event.payload as Record<string, string>);
+  });
+};
+
+export const onMonitoredApiTotalsUpdated = (
+  callback: (totals: Record<string, number>) => void,
+): Promise<UnlistenFn> => {
+  return listen("monitored-api-totals-updated", (event) => {
+    callback(event.payload as Record<string, number>);
+  });
+};
+
+export const onMonitoredSteamUpdated = (
+  callback: (games: any[]) => void,
+): Promise<UnlistenFn> => {
+  return listen("monitored-steam-updated", (event) => {
+    callback(event.payload as any[]);
+  });
+};
+
+export const onMonitoredSteamCountsUpdated = (
+  callback: (counts: Record<string, { current: number; total: number }>) => void,
+): Promise<UnlistenFn> => {
+  return listen("monitored-steam-counts-updated", (event) => {
+    callback(event.payload as Record<string, { current: number; total: number }>);
   });
 };
 
