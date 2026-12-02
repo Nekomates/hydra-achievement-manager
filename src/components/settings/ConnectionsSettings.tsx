@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
-import { SteamBrandIcon, HydraIcon, RetroAchievementsIcon } from '../Icons';
+import { SteamBrandIcon, HydraIcon, RetroAchievementsIcon, XboxIcon } from '../Icons';
 import { useI18n } from '../../contexts/I18nContext';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import {
@@ -35,15 +35,19 @@ import {
   getHydraDbPath,
   getRetroAchievementsConnectionProfile,
   getSteamConnectionProfile,
+  getXboxConnectionProfile,
   loadSettings,
   loginRetroAchievementsRuntimeWithPassword,
   loginRetroAchievementsWebSession,
+  loginXboxOAuth,
+  loginXboxWithXauth,
+  logoutXbox,
   saveSettings,
   testRetroAchievementsConnection,
 } from '../../tauri-api';
-import { SteamAchievementSource } from '../../types';
+import { SteamAchievementSource, XboxConnectionProfile } from '../../types';
 
-type ConnectionKind = 'steam' | 'hydra' | 'retroachievements';
+type ConnectionKind = 'steam' | 'hydra' | 'retroachievements' | 'xbox';
 
 interface ConnectionProfile {
   id: string;
@@ -90,11 +94,20 @@ const createDefaultConnectionProfiles = (): ConnectionProfile[] => [
     avatarUrl: null,
     available: true,
   },
+  {
+    id: 'xbox-default',
+    kind: 'xbox',
+    displayName: 'Xbox Live',
+    avatarInitials: 'XB',
+    avatarUrl: null,
+    available: true,
+  },
 ];
 
 const getServiceIcon = (kind: ConnectionKind) => {
   if (kind === 'steam') return <SteamBrandIcon className="h-3.5 w-3.5" />;
   if (kind === 'retroachievements') return <RetroAchievementsIcon className="h-3.5 w-3.5" />;
+  if (kind === 'xbox') return <XboxIcon className="h-3.5 w-3.5" />;
   return <HydraIcon className="h-3.5 w-3.5" />;
 };
 
@@ -151,6 +164,11 @@ const ConnectionsSettings: React.FC<ConnectionsSettingsProps> = ({
   const [hydraDbPath, setHydraDbPath] = useState('');
   const [hydraDefaultPath, setHydraDefaultPath] = useState('');
   const [isHydraSelecting, setIsHydraSelecting] = useState(false);
+  const [xboxProfile, setXboxProfile] = useState<XboxConnectionProfile | null>(null);
+  const [isXboxLoggingIn, setIsXboxLoggingIn] = useState(false);
+  const [xboxXauthInput, setXboxXauthInput] = useState('');
+  const [showXboxXauth, setShowXboxXauth] = useState(false);
+  const [xboxStatus, setXboxStatus] = useState<string | null>(null);
   const lastSteamMissingReasonRef = useRef<string | null>(null);
   const lastRetroValidationKeyRef = useRef<string | null>(null);
   const retroValidationRunRef = useRef(0);
@@ -209,6 +227,74 @@ const ConnectionsSettings: React.FC<ConnectionsSettingsProps> = ({
   ) => {
     await invoke<void>('save_settings', { settings: { [key]: value } });
     window.dispatchEvent(new Event('settings-saved'));
+  };
+
+  const upsertXboxProfile = (profile: XboxConnectionProfile | null) => {
+    setXboxProfile(profile);
+    setProfiles((prev) => {
+      const next = prev.map((entry) =>
+        entry.kind === 'xbox'
+          ? {
+              ...entry,
+              displayName: profile?.gamertag || 'Xbox Live',
+              avatarInitials: profile ? profile.gamertag.slice(0, 2).toUpperCase() : 'XB',
+              avatarUrl: profile?.gamerpicUrl ?? null,
+              available: true,
+            }
+          : entry,
+      );
+      cachedConnectionProfiles = next;
+      return next;
+    });
+  };
+
+  const handleXboxOAuthLogin = async () => {
+    try {
+      setIsXboxLoggingIn(true);
+      setXboxStatus('Waiting for Microsoft / Xbox sign-in...');
+      const profile = await loginXboxOAuth();
+      upsertXboxProfile(profile);
+      setXboxStatus(null);
+      window.dispatchEvent(new Event('settings-saved'));
+    } catch (error) {
+      console.error('Xbox OAuth login failed:', error);
+      setXboxStatus(`Xbox login failed: ${String(error)}`);
+    } finally {
+      setIsXboxLoggingIn(false);
+    }
+  };
+
+  const handleXboxXauthLogin = async () => {
+    const token = xboxXauthInput.trim();
+    if (!token) {
+      setXboxStatus('Paste an XBL3.0 token to connect.');
+      return;
+    }
+    try {
+      setIsXboxLoggingIn(true);
+      setXboxStatus('Validating Xbox token...');
+      const profile = await loginXboxWithXauth(token);
+      upsertXboxProfile(profile);
+      setXboxXauthInput('');
+      setXboxStatus(null);
+      window.dispatchEvent(new Event('settings-saved'));
+    } catch (error) {
+      console.error('Xbox XAUTH login failed:', error);
+      setXboxStatus(`Xbox token invalid: ${String(error)}`);
+    } finally {
+      setIsXboxLoggingIn(false);
+    }
+  };
+
+  const handleXboxLogout = async () => {
+    try {
+      await logoutXbox();
+      upsertXboxProfile(null);
+      setXboxStatus(null);
+      window.dispatchEvent(new Event('settings-saved'));
+    } catch (error) {
+      console.error('Xbox logout failed:', error);
+    }
   };
 
   const saveRetroCredentials = async () => {
@@ -363,16 +449,19 @@ const ConnectionsSettings: React.FC<ConnectionsSettingsProps> = ({
 
     const loadConnectionProfiles = async () => {
       try {
-        const [hydraResult, retroResult, steamResult] = await Promise.allSettled([
+        const [hydraResult, retroResult, steamResult, xboxResult] = await Promise.allSettled([
           getHydraConnectionProfile(),
           getRetroAchievementsConnectionProfile(),
           getSteamConnectionProfile(),
+          getXboxConnectionProfile(),
         ]);
         if (cancelled) return;
 
         const hydraProfile = hydraResult.status === 'fulfilled' ? hydraResult.value : null;
         const retroProfile = retroResult.status === 'fulfilled' ? retroResult.value : null;
         const steamProfile = steamResult.status === 'fulfilled' ? steamResult.value : null;
+        const loadedXboxProfile = xboxResult.status === 'fulfilled' ? xboxResult.value : null;
+        setXboxProfile(loadedXboxProfile);
 
         getHydraDbPath()
           .then((path) => {
@@ -418,6 +507,16 @@ const ConnectionsSettings: React.FC<ConnectionsSettingsProps> = ({
           available: true,
         });
         if (retroProfile) setRetroStatus(null);
+
+        const xboxDisplayName = loadedXboxProfile?.gamertag || 'Xbox Live';
+        nextProfiles.push({
+          id: 'xbox-default',
+          kind: 'xbox',
+          displayName: xboxDisplayName,
+          avatarInitials: loadedXboxProfile ? xboxDisplayName.slice(0, 2).toUpperCase() : 'XB',
+          avatarUrl: loadedXboxProfile?.gamerpicUrl,
+          available: true,
+        });
 
         cachedConnectionProfiles = nextProfiles;
         setProfiles(nextProfiles);
@@ -533,6 +632,8 @@ const ConnectionsSettings: React.FC<ConnectionsSettingsProps> = ({
               hasRetroApiKey &&
               !retroStatus;
 
+            const isXboxConnected = profile.kind === 'xbox' && !!xboxProfile;
+
             return (
               <AccordionCard
                 key={profile.id}
@@ -540,7 +641,6 @@ const ConnectionsSettings: React.FC<ConnectionsSettingsProps> = ({
                 onToggle={() =>
                   setExpandedCard(expandedCard === profile.id ? null : profile.id)
                 }
-                className={!profile.available ? 'opacity-75' : undefined}
                 header={
                   <>
                     <div
@@ -586,6 +686,11 @@ const ConnectionsSettings: React.FC<ConnectionsSettingsProps> = ({
                         </StatusBadge>
                       )}
                       {isRetroConnected && (
+                        <StatusBadge variant="success" className="shrink-0">
+                          {t('settings.connections.loggedIn')}
+                        </StatusBadge>
+                      )}
+                      {isXboxConnected && (
                         <StatusBadge variant="success" className="shrink-0">
                           {t('settings.connections.loggedIn')}
                         </StatusBadge>
@@ -1069,6 +1174,87 @@ const ConnectionsSettings: React.FC<ConnectionsSettingsProps> = ({
                         </div>
                       </>
                     )
+                  ) : profile.kind === 'xbox' ? (
+                    <>
+                      <SettingsRow
+                        label={xboxProfile ? `${xboxProfile.gamertag} (${xboxProfile.gamerscore.toLocaleString()} G)` : 'Xbox Live'}
+                        description={
+                          xboxProfile
+                            ? `XUID: ${xboxProfile.xuid}${xboxProfile.accountTier ? ` · ${xboxProfile.accountTier}` : ''}`
+                            : 'Sign in with your Microsoft / Xbox account via OAuth (XAU/SISU) to read games and unlock achievements.'
+                        }
+                      >
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            variant={xboxProfile ? 'outline' : 'default'}
+                            size="sm"
+                            onClick={handleXboxOAuthLogin}
+                            disabled={isXboxLoggingIn}
+                          >
+                            {isXboxLoggingIn ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Globe2 className="h-3.5 w-3.5" />
+                            )}
+                            {isXboxLoggingIn
+                              ? 'Signing in…'
+                              : xboxProfile
+                                ? 'Switch Account'
+                                : 'Sign in with Microsoft'}
+                          </Button>
+                          {xboxProfile && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={handleXboxLogout}
+                              disabled={isXboxLoggingIn}
+                            >
+                              Disconnect
+                            </Button>
+                          )}
+                        </div>
+                      </SettingsRow>
+
+                      <SettingsRow
+                        label="XBL3.0 Token (Optional)"
+                        description="Or paste an XBL3.0 x=... token directly if you prefer manual authentication."
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <Input
+                            type={showXboxXauth ? 'text' : 'password'}
+                            value={xboxXauthInput}
+                            onChange={(e) => setXboxXauthInput(e.target.value)}
+                            className="h-8 w-52 text-xs"
+                            placeholder="XBL3.0 x=..."
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            onClick={() => setShowXboxXauth((v) => !v)}
+                          >
+                            {showXboxXauth ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={handleXboxXauthLogin}
+                            disabled={isXboxLoggingIn || !xboxXauthInput.trim()}
+                          >
+                            Connect
+                          </Button>
+                        </div>
+                      </SettingsRow>
+
+                      {xboxStatus && (
+                        <div className="px-4 py-2.5">
+                          <p className="text-xs text-muted-foreground-2">{xboxStatus}</p>
+                        </div>
+                      )}
+                    </>
                   ) : (
                     <SettingsRow
                       label={t('settings.connections.hydraDbPathTitle')}
