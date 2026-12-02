@@ -12,14 +12,17 @@ pub const SECRET_FIELDS: &[&str] = &[
     "retroAchievementsWebCookie",
     "retroAchievementsXsrfToken",
     "steamApiKey",
+    "xboxXauthToken",
+    "xboxRefreshToken",
 ];
+
+const KEYRING_CHUNK_CHARS: usize = 900;
 
 fn keyring_entry(key: &str) -> Result<Entry, String> {
     Entry::new(SERVICE_NAME, key).map_err(|e| format!("Keyring error: {e}"))
 }
 
-/// Get a secret value from the OS keyring.
-pub fn get_secret(key: &str) -> Result<Option<String>, String> {
+fn get_raw_secret(key: &str) -> Result<Option<String>, String> {
     match keyring_entry(key) {
         Ok(entry) => match entry.get_password() {
             Ok(value) => Ok(Some(value)),
@@ -30,16 +33,14 @@ pub fn get_secret(key: &str) -> Result<Option<String>, String> {
     }
 }
 
-/// Store a secret value in the OS keyring.
-pub fn set_secret(key: &str, value: &str) -> Result<(), String> {
+fn set_raw_secret(key: &str, value: &str) -> Result<(), String> {
     let entry = keyring_entry(key)?;
     entry
         .set_password(value)
         .map_err(|e| format!("Failed to store '{key}' in keyring: {e}"))
 }
 
-/// Delete a secret value from the OS keyring.
-pub fn delete_secret(key: &str) -> Result<(), String> {
+fn delete_raw_secret(key: &str) -> Result<(), String> {
     match keyring_entry(key) {
         Ok(entry) => match entry.delete_credential() {
             Ok(()) => Ok(()),
@@ -48,6 +49,62 @@ pub fn delete_secret(key: &str) -> Result<(), String> {
         },
         Err(e) => Err(e),
     }
+}
+
+/// Get a secret value from the OS keyring (reassembling chunked entries if needed).
+pub fn get_secret(key: &str) -> Result<Option<String>, String> {
+    let chunks_meta_key = format!("{key}#chunks");
+    if let Some(count_str) = get_raw_secret(&chunks_meta_key)? {
+        if let Ok(count) = count_str.trim().parse::<usize>() {
+            let mut combined = String::new();
+            for idx in 0..count {
+                let part_key = format!("{key}#{idx}");
+                match get_raw_secret(&part_key)? {
+                    Some(part) => combined.push_str(&part),
+                    None => return Ok(None),
+                }
+            }
+            return Ok(Some(combined));
+        }
+    }
+
+    get_raw_secret(key)
+}
+
+/// Store a secret value in the OS keyring, chunking automatically if it exceeds
+/// platform credential size limits (e.g., Windows Credential Manager's 2560-byte limit).
+pub fn set_secret(key: &str, value: &str) -> Result<(), String> {
+    let _ = delete_secret(key);
+
+    if value.chars().count() <= KEYRING_CHUNK_CHARS {
+        return set_raw_secret(key, value);
+    }
+
+    let chars: Vec<char> = value.chars().collect();
+    let chunks: Vec<String> = chars
+        .chunks(KEYRING_CHUNK_CHARS)
+        .map(|slice| slice.iter().collect())
+        .collect();
+
+    for (idx, chunk) in chunks.iter().enumerate() {
+        set_raw_secret(&format!("{key}#{idx}"), chunk)?;
+    }
+    set_raw_secret(&format!("{key}#chunks"), &chunks.len().to_string())
+}
+
+/// Delete a secret value (and any chunked parts) from the OS keyring.
+pub fn delete_secret(key: &str) -> Result<(), String> {
+    let chunks_meta_key = format!("{key}#chunks");
+    if let Ok(Some(count_str)) = get_raw_secret(&chunks_meta_key) {
+        if let Ok(count) = count_str.trim().parse::<usize>() {
+            for idx in 0..count {
+                let _ = delete_raw_secret(&format!("{key}#{idx}"));
+            }
+        }
+        let _ = delete_raw_secret(&chunks_meta_key);
+    }
+
+    delete_raw_secret(key)
 }
 
 /// Extract secret fields from a settings JSON object, store them in the keyring,
