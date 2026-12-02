@@ -44,6 +44,8 @@ urlencoding = "2.1"
 steamworks = "0.13.1"
 keyring = { version = "3", default-features = false }
 snap = "1.1.1"
+p256 = { version = "0.13", features = ["ecdsa"] }
+sha2 = "0.10"
 
 # Native keyring backend per platform — avoids compiling all backends at once.
 [target.'cfg(target_os = "windows")'.dependencies]
