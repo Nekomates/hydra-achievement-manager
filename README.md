@@ -3,7 +3,7 @@
 
   <h1>Project HAM</h1>
   <p>
-    <strong>Hydra Achievement Manager</strong>: a modern desktop app to track, unlock, back up, and export game achievements across Hydra, Steam, and RetroAchievements.
+    <strong>Hydra Achievement Manager</strong>: a modern desktop app to track, unlock, back up, and export game achievements across Hydra, Steam, Xbox Live, and RetroAchievements.
   </p>
 
   <p>
@@ -39,7 +39,7 @@
 
 ## Features
 
-- **Unified Library & Recent Games:** View and track your Hydra, Steam (installed + recently played), and RetroAchievements games in one interface with live progress counters.
+- **Unified Library & Recent Games:** View and track your Hydra, Steam (installed + recently played), Xbox Live, and RetroAchievements games in one interface with live progress counters.
 - **Achievement Management & Unlocking:** Browse locked/unlocked achievements, toggle hidden achievements, and unlock with current, random, or custom timestamps (`12h` / `24h`).
 - **Real-Time File Monitoring:** Automatically detects achievement updates across local game directories and Wine/Proton prefixes on Linux.
 - **Parallel Export:** Export complete achievement packages (metadata, unlocked icons, and generated grayscale icons) to any folder with live progress tracking.
@@ -52,6 +52,7 @@
 | :--- | :--- |
 | **Hydra Launcher** | Automatic token & library detection via `hydra-db` |
 | **Steam** | `Steamworks` local integration & `Steam Web API` |
+| **Xbox Live** | Microsoft OAuth / SISU or `XBL3.0` token, library sync, achievement reading & Title-based unlocking |
 | **RetroAchievements** | Recent games, library & achievement sync |
 | **Local / Emulators** | CODEX, RUNE, OnlineFix, Goldberg, GSE Saves, EMPRESS, RLD!, SKIDROW, CreamAPI, SmartSteamEmu, RLE, Razor1911, 3DM, FLT, `user_stats` |
 

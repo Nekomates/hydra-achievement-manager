@@ -133,7 +133,7 @@ bun run sync-version
 - **Workflow de Dev Build**: [.github/workflows/dev-build.yml](.github/workflows/dev-build.yml) executa somente sob demanda (`workflow_dispatch`, com opções para Windows e/ou Linux) para gerar builds de teste (`.exe`, `.msi`, `.deb`, `.rpm`) como **Artifacts** do GitHub Actions sem criar ou publicar Release.
 - **Gatilhos**: `release.yml` roda apenas em push de tags `v*` ou execução manual; `dev-build.yml` roda apenas via `workflow_dispatch`. Nenhum dos dois roda em commits comuns na `main`.
 
-> **Regra importante para agentes:** **NUNCA** crie tags (`git tag v*`), altere versão em `version.json`, dispare builds de release ou dê `git push` para gerar release por conta própria — faça isso **somente quando o usuário pedir explicitamente**.
+> **Regra importante para agentes:** **NUNCA** crie tags (`git tag v*`), altere versão em `version.json`, dispare builds de release, dispare dev builds (`dev-build.yml`) ou dê `git push` para gerar release por conta própria — faça isso **somente quando o usuário pedir explicitamente**.
 
 - **Git**:
   - Prefira commits atômicos e organizados no padrão Conventional Commits em português (ex.: `feat(ui): ...`, `fix(steam): ...`, `docs(readme): ...`).
