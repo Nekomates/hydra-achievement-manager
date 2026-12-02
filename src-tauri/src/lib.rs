@@ -217,6 +217,7 @@ pub fn run() {
             commands::achievements::get_game_achievements,
             commands::achievements::reload_achievements,
             commands::monitoring::request_achievements,
+            commands::monitored_sync::sync_monitored_hub,
             commands::achievements::unlock_achievements,
             commands::achievements::export_achievements,
             commands::backup::create_achievements_backup,

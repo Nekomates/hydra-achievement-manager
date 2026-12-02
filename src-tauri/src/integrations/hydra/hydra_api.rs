@@ -11,18 +11,41 @@ impl HydraApi {
         url: &str,
         access_token: Option<&str>,
     ) -> Result<reqwest::Response> {
-        let mut request = client
-            .get(url)
-            .header("User-Agent", "Hydra-Achievement-Manager");
+        let backoff_ms = [250u64, 600u64];
+        let mut last_err: Option<reqwest::Error> = None;
 
-        if let Some(token) = access_token.map(str::trim).filter(|t| !t.is_empty()) {
-            request = request.header("Authorization", format!("Bearer {}", token));
+        for attempt in 0..=backoff_ms.len() {
+            let mut request = client
+                .get(url)
+                .header("User-Agent", "Hydra-Achievement-Manager");
+
+            if let Some(token) = access_token.map(str::trim).filter(|t| !t.is_empty()) {
+                request = request.header("Authorization", format!("Bearer {}", token));
+            }
+
+            match request.send().await {
+                Ok(resp) => return Ok(resp),
+                Err(e) => {
+                    let is_transient = e.is_connect() || e.is_timeout() || e.is_request();
+                    if is_transient && attempt < backoff_ms.len() {
+                        log::warn!(
+                            "Hydra API transient transport error (attempt {}): {}",
+                            attempt + 1,
+                            e
+                        );
+                        tokio::time::sleep(std::time::Duration::from_millis(backoff_ms[attempt]))
+                            .await;
+                        last_err = Some(e);
+                        continue;
+                    }
+                    log::error!("Hydra API Request Failed (reqwest): Error={:?}", e);
+                    return Err(anyhow::anyhow!("Failed to fetch from Hydra API: {}", e));
+                }
+            }
         }
 
-        request.send().await.map_err(|e| {
-            log::error!("Hydra API Request Failed (reqwest): Error={:?}", e);
-            anyhow::anyhow!("Failed to fetch from Hydra API: {}", e)
-        })
+        let err = last_err.expect("retry loop must capture last error");
+        Err(anyhow::anyhow!("Failed to fetch from Hydra API: {}", err))
     }
 
     async fn try_refresh_access_token(
