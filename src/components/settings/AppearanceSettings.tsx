@@ -30,7 +30,7 @@ const AppearanceSettings: React.FC<{
   setSelectedGamesViewMode: (mode: GamesViewMode) => void;
   selectedHideHiddenAchievements: boolean;
   setSelectedHideHiddenAchievements: (enabled: boolean) => void;
-  selectedApi: ApiSource;
+  selectedApi?: ApiSource;
 }> = ({
   selectedTheme,
   setSelectedTheme,
@@ -42,11 +42,9 @@ const AppearanceSettings: React.FC<{
   setSelectedGamesViewMode,
   selectedHideHiddenAchievements,
   setSelectedHideHiddenAchievements,
-  selectedApi,
 }) => {
   const { t } = useI18n();
   const { setSidebarWidth } = useTheme();
-  const canToggleHiddenAchievements = selectedApi === "steam";
 
   const themes: { id: Theme; name: string; palette: string[] }[] = [
     {
@@ -165,7 +163,6 @@ const AppearanceSettings: React.FC<{
             description={t("settings.appearance.hideHiddenAchievementsDesc")}
             checked={selectedHideHiddenAchievements}
             onCheckedChange={setSelectedHideHiddenAchievements}
-            disabled={!canToggleHiddenAchievements}
           />
 
           <SettingsActionRow
