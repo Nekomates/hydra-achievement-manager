@@ -26,8 +26,9 @@ const useGameProgress = (game: GameAchievements, isContextLoading: boolean) => {
   const isHydra = !isSteam && !isRetroAchievements && !isXbox;
   const achievementsCurrent = isSteam || isRetroAchievements || isXbox ? (game as any).achievementsCurrent : game.achievements.filter(a => a.achieved).length;
   const gameName = gameNames[gameId] || (game as any).name || gameId;
-  const hasInitialTotal = isSteam || isRetroAchievements || isXbox;
-  const [totalAchievements, setTotalAchievements] = useState<number | null>(hasInitialTotal ? (game as any).achievementsTotal : null);
+  const initialTotal = (game as any).achievementsTotal ?? (game as any).achievementsTotalFromAPI ?? null;
+  const hasInitialTotal = isSteam || isRetroAchievements || isXbox || initialTotal != null;
+  const [totalAchievements, setTotalAchievements] = useState<number | null>(initialTotal);
   const [totalFetched, setTotalFetched] = useState(hasInitialTotal);
 
   useEffect(() => {
@@ -158,7 +159,7 @@ const MonitoredGameCard: React.FC<{
   );
 };
 
-type SortKey = 'recent' | 'name' | 'path' | 'progress';
+type SortKey = 'recent' | 'name' | 'progress';
 
 const toEpochMs = (val: Date | number | undefined | null): number => {
   if (!val) return 0;
@@ -195,7 +196,31 @@ const GamesContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void; 
   };
 
   const getTotalAchievements = (game: GameAchievements): number =>
-    Number((game as any).achievementsTotal ?? (game as any).totalAchievements ?? game.achievements?.length ?? 0);
+    Number((game as any).achievementsTotal ?? (game as any).achievementsTotalFromAPI ?? (game as any).totalAchievements ?? game.achievements?.length ?? 0);
+
+  const getCurrentAchievements = (game: GameAchievements): number =>
+    Number((game as any).achievementsCurrent ?? game.achievements?.filter((acc) => acc.achieved).length ?? 0);
+
+  const isZeroAchievementGame = (game: GameAchievements): boolean => {
+    const source = (game as any).source;
+    const isApiCounted = source === 'steam' || source === 'xbox' || source === 'retroachievements';
+    if (!isApiCounted && (game as any).achievementsTotal == null && (game as any).totalAchievements == null) {
+      return false;
+    }
+    return getTotalAchievements(game) <= 0;
+  };
+
+  const matchesSourceFilter = (
+    game: GameAchievements,
+    filter: 'all' | 'steam' | 'retroachievements' | 'xbox' | 'local',
+  ): boolean => {
+    if (filter === 'all') return true;
+    const source = (game as any).source;
+    if (filter === 'steam') return source === 'steam' || source === 'both';
+    if (filter === 'retroachievements') return source === 'retroachievements';
+    if (filter === 'xbox') return source === 'xbox';
+    return source !== 'steam' && source !== 'retroachievements' && source !== 'xbox';
+  };
 
   const allLoadedGames = React.useMemo(
     () => [...games, ...retroGames, ...xboxGames],
@@ -203,9 +228,22 @@ const GamesContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void; 
   );
 
   const zeroAchievementsCount = React.useMemo(
-    () => allLoadedGames.filter((g) => getTotalAchievements(g) <= 0).length,
+    () => allLoadedGames.filter(isZeroAchievementGame).length,
     [allLoadedGames],
   );
+
+  const sourceMatchCounts = React.useMemo(() => {
+    const base = hideZeroAchievements
+      ? allLoadedGames.filter((g) => !isZeroAchievementGame(g))
+      : allLoadedGames;
+    return {
+      all: base.length,
+      steam: base.filter((g) => matchesSourceFilter(g, 'steam')).length,
+      retroachievements: base.filter((g) => matchesSourceFilter(g, 'retroachievements')).length,
+      xbox: base.filter((g) => matchesSourceFilter(g, 'xbox')).length,
+      local: base.filter((g) => matchesSourceFilter(g, 'local')).length,
+    };
+  }, [allLoadedGames, hideZeroAchievements]);
 
   const filteredAndSortedGames = React.useMemo(() => {
     let result = allLoadedGames.filter(game => {
@@ -213,23 +251,11 @@ const GamesContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void; 
       const query = searchQuery.toLowerCase();
       const matchesSearch = name.includes(query) || game.gameId.includes(query);
 
-      const source = (game as any).source;
-      const isSteam = source === 'steam' || source === 'both';
-      const isRetroAchievements = source === 'retroachievements';
-      const isXbox = source === 'xbox';
-      const isLocal = source !== 'steam' && source !== 'xbox';
-      const matchesPlatform =
-        platformFilter === 'all' ||
-        (platformFilter === 'steam' && isSteam) ||
-        (platformFilter === 'retroachievements' && isRetroAchievements) ||
-        (platformFilter === 'xbox' && isXbox) ||
-        (platformFilter === 'local' && isLocal && !isRetroAchievements);
+      if (!matchesSearch) return false;
+      if (!matchesSourceFilter(game, platformFilter)) return false;
+      if (hideZeroAchievements && isZeroAchievementGame(game)) return false;
 
-      if (hideZeroAchievements && getTotalAchievements(game) <= 0) {
-        return false;
-      }
-
-      return matchesSearch && matchesPlatform;
+      return true;
     });
 
     result.sort((a, b) => {
@@ -245,18 +271,19 @@ const GamesContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void; 
           valA = (gameNames[a.gameId] || (a as any).name || a.gameId).toLowerCase();
           valB = (gameNames[b.gameId] || (b as any).name || b.gameId).toLowerCase();
           break;
-        case 'path':
-          valA = a.directory.toLowerCase();
-          valB = b.directory.toLowerCase();
+        case 'progress': {
+          const currentA = getCurrentAchievements(a);
+          const totalA = getTotalAchievements(a);
+          const currentB = getCurrentAchievements(b);
+          const totalB = getTotalAchievements(b);
+          valA = totalA > 0 ? currentA / totalA : -1;
+          valB = totalB > 0 ? currentB / totalB : -1;
+          if (valA === valB) {
+            valA = currentA;
+            valB = currentB;
+          }
           break;
-        case 'progress':
-          const currentA = Number((a as any).achievementsCurrent ?? a.achievements.filter(acc => acc.achieved).length);
-          const totalA = Number((a as any).achievementsTotal ?? a.achievements.length) || 1;
-          const currentB = Number((b as any).achievementsCurrent ?? b.achievements.filter(acc => acc.achieved).length);
-          const totalB = Number((b as any).achievementsTotal ?? b.achievements.length) || 1;
-          valA = currentA / totalA;
-          valB = currentB / totalB;
-          break;
+        }
         default:
           return 0;
       }
@@ -287,7 +314,7 @@ const GamesContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void; 
           gameId: String(game.id),
           name: game.title,
           achievements: [],
-          lastModified: Date.now(),
+          lastModified: 0,
           directory: 'retroachievements://',
           source: 'retroachievements',
           achievementsCurrent: game.achievementsCurrent,
@@ -352,29 +379,30 @@ const GamesContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void; 
               icon={option.icon}
               checked={platformFilter === option.value}
               onChange={() => setPlatformFilter(option.value)}
+              count={sourceMatchCounts[option.value]}
             />
           ))}
         </FilterSection>
         <div className="h-px bg-border mx-1" />
         <FilterSection label="Status" defaultOpen>
           <FilterCheckboxItem
-            label="No achievements"
-            checked={!hideZeroAchievements}
+            label="Hide 0 achievements"
+            checked={hideZeroAchievements}
             onChange={toggleHideZeroAchievements}
             count={zeroAchievementsCount}
           />
         </FilterSection>
         <div className="h-px bg-border mx-1" />
         <FilterSection label="Sort" defaultOpen>
-          {(['recent', 'name', 'path', 'progress'] as SortKey[]).map((key) => (
+          {(['recent', 'name', 'progress'] as SortKey[]).map((key) => (
             <FilterSortItem
               key={key}
-              label={key === 'recent' ? t('sidebar.recentGames') : key === 'name' ? 'Name' : key === 'path' ? 'Path' : 'Progress'}
+              label={key === 'recent' ? t('sidebar.recentGames') : key === 'name' ? 'Name' : 'Progress'}
               active={sortConfig.key === key}
               direction={sortConfig.direction}
               onClick={() => setSortConfig(prev => ({
                 key,
-                direction: prev.key === key ? (prev.direction === 'asc' ? 'desc' : 'asc') : (key === 'recent' ? 'desc' : 'asc'),
+                direction: prev.key === key ? (prev.direction === 'asc' ? 'desc' : 'asc') : (key === 'recent' || key === 'progress' ? 'desc' : 'asc'),
               }))}
             />
           ))}
@@ -382,7 +410,7 @@ const GamesContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void; 
       </TitleBarFilterMenu>
 
       <div className="flex-grow overflow-y-auto no-scrollbar pb-10">
-        {(isContextLoading || isRetroGamesLoading) ? (
+        {((isContextLoading || isRetroGamesLoading) && allLoadedGames.length === 0) ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-6 pt-2 pb-5 overflow-visible">
             {Array.from({ length: 8 }).map((_, i) => (
               <div key={i} className="aspect-[16/9] rounded-(--radius-card) overflow-hidden">

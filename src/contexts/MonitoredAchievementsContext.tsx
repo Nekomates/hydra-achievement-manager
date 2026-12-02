@@ -411,8 +411,18 @@ export const MonitoredAchievementsProvider: React.FC<{ children: React.ReactNode
     const steamById = new Map(steamMapped.map((sg) => [sg.gameId, sg]));
     const mergedHydra = games.map((g) => {
       const steam = steamById.get(g.gameId);
-      if (!steam) return g;
+      const apiTotal = gameAchievementsFromAPI[g.gameId] || null;
       const localCounts = getLocalAchievementCounts(g);
+      if (!steam) {
+        return apiTotal
+          ? {
+              ...g,
+              achievementsCurrent: localCounts.current,
+              achievementsTotal: Math.max(apiTotal, localCounts.total),
+              achievementsTotalFromAPI: apiTotal,
+            }
+          : g;
+      }
       const mergedCounts = mergeSteamAndLocalCounts(
         localCounts.current,
         localCounts.total,
@@ -452,7 +462,7 @@ export const MonitoredAchievementsProvider: React.FC<{ children: React.ReactNode
       if (source === 'both') return hasAchievements;
       return localTotal > 0;
     });
-  }, [games, steamGames, steamGameAchievements, isSteamLoaded, hideSteamGamesWithoutAchievements]);
+  }, [games, steamGames, steamGameAchievements, gameAchievementsFromAPI, isSteamLoaded, hideSteamGamesWithoutAchievements]);
 
   const recentGames = useMemo(() => {
     const sorted = [...mergedGames].sort((a: any, b: any) => {
