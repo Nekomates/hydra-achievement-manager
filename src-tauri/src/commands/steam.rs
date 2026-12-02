@@ -152,6 +152,12 @@ fn find_linux_steam_runtime_library(app_handle: Option<&AppHandle>) -> Option<Pa
         }
     }
 
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(exe_dir) = exe.parent() {
+            candidates.push(exe_dir.join("../lib/Project HAM/libsteam_api.so"));
+        }
+    }
+
     if let Ok(ld_path) = std::env::var("LD_LIBRARY_PATH") {
         for dir in ld_path.split(':') {
             if dir.is_empty() {

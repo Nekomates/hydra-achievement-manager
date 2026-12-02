@@ -57,6 +57,16 @@ impl SteamworksClient {
         let _ = std::env::set_var("SteamGameId", &app_id);
         Self::ensure_steam_appid_file(&app_id);
 
+        #[cfg(target_os = "windows")]
+        if !Self::steam_runtime_library_available() {
+            let message = "Steamworks runtime library steam_api64.dll was not found".to_string();
+            log::warn!("{}; Steam integration is disabled", message);
+            self.enabled = false;
+            self.stats_loaded = false;
+            self.last_init_error = Some(message);
+            return Ok(());
+        }
+
         match catch_unwind(AssertUnwindSafe(Client::init)) {
             Ok(Ok(client)) => {
                 self.current_app_id = app_id.parse().ok();
@@ -379,6 +389,23 @@ impl SteamworksClient {
             .parent()
             .ok_or_else(|| anyhow::anyhow!("Failed to resolve executable directory"))?;
         Ok(exe_dir.join("steam_appid.txt"))
+    }
+
+    #[cfg(target_os = "windows")]
+    fn steam_runtime_library_available() -> bool {
+        let is_present_in =
+            |directory: &std::path::Path| directory.join("steam_api64.dll").is_file();
+
+        if let Ok(exe) = std::env::current_exe() {
+            if exe.parent().is_some_and(is_present_in) {
+                return true;
+            }
+        }
+
+        std::env::var_os("PATH")
+            .into_iter()
+            .flat_map(|paths| std::env::split_paths(&paths).collect::<Vec<_>>())
+            .any(|directory| is_present_in(&directory))
     }
 }
 
