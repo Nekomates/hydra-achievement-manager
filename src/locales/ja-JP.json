@@ -33,7 +33,9 @@
   },
   "gamesPage": {
     "completed": "完了",
-    "platinum": "プラチナ"
+    "platinum": "プラチナ",
+    "xbox360ReadOnly": "Xbox 360 (読み取り専用)",
+    "xboxEventBasedReadOnly": "イベントベース (読み取り専用)"
   },
   "searchPage": {
     "inputPlaceholder": "Steamでゲームを検索...",

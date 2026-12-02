@@ -33,7 +33,9 @@
   },
   "gamesPage": {
     "completed": "ЗАВЕРШЕНО",
-    "platinum": "Платина"
+    "platinum": "Платина",
+    "xbox360ReadOnly": "Xbox 360 (лише читання)",
+    "xboxEventBasedReadOnly": "Подієві (лише читання)"
   },
   "searchPage": {
     "inputPlaceholder": "Шукати ігри в Steam...",

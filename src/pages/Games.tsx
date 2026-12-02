@@ -138,6 +138,14 @@ const MonitoredGameCard: React.FC<{
   const SourceIcon = isXbox ? XboxIcon : isRetroAchievements ? RetroAchievementsIcon : isSteam ? SteamBrandIcon : HydraIcon;
   const sourceLabel = isXbox ? 'Xbox' : isRetroAchievements ? 'RetroAchievements' : isSteam ? 'Steam' : 'Hydra';
 
+  const xboxWarningLabel = isXbox
+    ? (game as any).isXbox360
+      ? t('gamesPage.xbox360ReadOnly')
+      : (game as any).isEventBased
+        ? t('gamesPage.xboxEventBasedReadOnly')
+        : undefined
+    : undefined;
+
   return (
     <GameCard
       title={gameName}
@@ -149,6 +157,7 @@ const MonitoredGameCard: React.FC<{
       steamLogoId={!isRetroAchievements && !isXbox ? gameId : undefined}
       sourceIcon={<SourceIcon className="h-3.5 w-3.5" />}
       sourceLabel={sourceLabel}
+      warningLabel={xboxWarningLabel}
       isCompleted={isCompleted}
       completedLabel={t('gamesPage.platinum')}
       achievementsCurrent={achievementsCurrent}
@@ -345,6 +354,7 @@ const GamesContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void; 
           imageUrl: xg.displayImage,
           serviceConfigId: xg.serviceConfigId,
           isXbox360: xg.isXbox360,
+          isEventBased: xg.isEventBased,
         })));
         markSettled(xbItems.length > 0);
       })

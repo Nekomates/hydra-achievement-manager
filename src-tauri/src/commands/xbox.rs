@@ -326,6 +326,9 @@ pub async fn get_xbox_library_games(app_handle: AppHandle) -> Result<Vec<XboxGam
                 if game.achievements_current == 0 {
                     game.achievements_current = cached.achievements_current.unwrap_or(0) as u32;
                 }
+                if cached.is_event_based == Some(true) {
+                    game.is_event_based = true;
+                }
             }
         }
     }
@@ -334,7 +337,17 @@ pub async fn get_xbox_library_games(app_handle: AppHandle) -> Result<Vec<XboxGam
         .iter()
         .enumerate()
         .filter(|(_, g)| {
-            g.achievements_total == 0 && (g.total_gamerscore > 0 || g.achievements_current > 0)
+            let needs_counts =
+                g.achievements_total == 0 && (g.total_gamerscore > 0 || g.achievements_current > 0);
+            let needs_event_check = !g.is_xbox_360
+                && !g.is_event_based
+                && g.achievements_total > 0
+                && app_cache
+                    .as_ref()
+                    .and_then(|c| c.games.get(&format!("xbox:{}", g.title_id)))
+                    .and_then(|cg| cg.is_event_based)
+                    .is_none();
+            needs_counts || needs_event_check
         })
         .map(|(idx, g)| (idx, g.title_id.clone(), g.is_xbox_360))
         .take(24)
@@ -342,6 +355,7 @@ pub async fn get_xbox_library_games(app_handle: AppHandle) -> Result<Vec<XboxGam
 
     if !missing_indices.is_empty() {
         let mut cache_updates: Vec<(String, Option<usize>, Option<usize>)> = Vec::new();
+        let mut event_updates: Vec<(String, bool)> = Vec::new();
         for chunk in missing_indices.chunks(8) {
             let mut handles = Vec::with_capacity(chunk.len());
             for &(idx, ref tid, is_360) in chunk {
@@ -359,13 +373,15 @@ pub async fn get_xbox_library_games(app_handle: AppHandle) -> Result<Vec<XboxGam
                     if !achs.is_empty() {
                         let total = achs.len();
                         let current = achs.iter().filter(|a| a.achieved).count();
+                        let is_ev = achs.iter().any(|a| a.is_event_based);
                         games[idx].achievements_total = total as u32;
                         games[idx].achievements_current = current as u32;
-                        cache_updates.push((
-                            format!("xbox:{}", title_id),
-                            Some(total),
-                            Some(current),
-                        ));
+                        if is_ev {
+                            games[idx].is_event_based = true;
+                        }
+                        let key = format!("xbox:{}", title_id);
+                        cache_updates.push((key.clone(), Some(total), Some(current)));
+                        event_updates.push((key, is_ev));
                     }
                 }
             }
@@ -373,6 +389,9 @@ pub async fn get_xbox_library_games(app_handle: AppHandle) -> Result<Vec<XboxGam
 
         if !cache_updates.is_empty() {
             let _ = CacheManager::update_games_counts_batch(&app_handle, &cache_updates);
+        }
+        if !event_updates.is_empty() {
+            let _ = CacheManager::set_xbox_event_based_batch(&app_handle, &event_updates);
         }
     }
 
@@ -400,10 +419,13 @@ pub async fn get_xbox_game_achievements(
 
     let total = achs.len();
     let current = achs.iter().filter(|a| a.achieved).count();
+    let is_ev = !achs.is_empty() && achs.iter().any(|a| a.is_event_based);
+    let cache_key = format!("xbox:{}", title_id);
     let _ = CacheManager::update_games_counts_batch(
         &app_handle,
-        &[(format!("xbox:{}", title_id), Some(total), Some(current))],
+        &[(cache_key.clone(), Some(total), Some(current))],
     );
+    let _ = CacheManager::set_xbox_event_based_batch(&app_handle, &[(cache_key, is_ev)]);
 
     Ok(achs)
 }

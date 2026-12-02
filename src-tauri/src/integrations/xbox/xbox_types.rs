@@ -42,6 +42,8 @@ pub struct XboxGame {
     pub devices: Vec<String>,
     #[serde(rename = "isXbox360")]
     pub is_xbox_360: bool,
+    #[serde(rename = "isEventBased", default)]
+    pub is_event_based: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

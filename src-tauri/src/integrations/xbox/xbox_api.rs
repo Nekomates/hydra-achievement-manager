@@ -223,6 +223,11 @@ impl XboxApi {
             let is_xbox_360 = devices
                 .iter()
                 .any(|d| d.eq_ignore_ascii_case("Xbox360") || d.eq_ignore_ascii_case("Mobile"));
+            let source_version = ach.and_then(|a| a.get("sourceVersion")).and_then(|v| {
+                v.as_u64()
+                    .or_else(|| v.as_str().and_then(|s| s.parse::<u64>().ok()))
+            });
+            let is_event_based = !is_xbox_360 && source_version == Some(1);
 
             games.push(XboxGame {
                 title_id,
@@ -236,6 +241,7 @@ impl XboxApi {
                 last_time_played,
                 devices,
                 is_xbox_360,
+                is_event_based,
             });
         }
 

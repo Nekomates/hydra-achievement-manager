@@ -33,7 +33,9 @@
   },
   "gamesPage": {
     "completed": "已完成",
-    "platinum": "白金"
+    "platinum": "白金",
+    "xbox360ReadOnly": "Xbox 360（只读）",
+    "xboxEventBasedReadOnly": "基于事件（只读）"
   },
   "searchPage": {
     "inputPlaceholder": "在 Steam 上搜索游戏...",

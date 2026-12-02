@@ -38,6 +38,7 @@ interface SteamLibraryGame {
   imageIcon?: string | null;
   serviceConfigId?: string | null;
   isXbox360?: boolean;
+  isEventBased?: boolean;
 }
 
 type SortKey = 'name' | 'playtime' | 'last_played';
@@ -133,6 +134,14 @@ const LibraryGameCardInner: React.FC<{
   const SourceIcon = isXbox ? XboxIcon : isRetro ? RetroAchievementsIcon : isHydra ? HydraIcon : SteamBrandIcon;
   const sourceLabel = isXbox ? 'Xbox' : isRetro ? 'RetroAchievements' : isHydra ? 'Hydra' : 'Steam';
 
+  const xboxWarningLabel = isXbox
+    ? game.isXbox360
+      ? t('gamesPage.xbox360ReadOnly')
+      : game.isEventBased
+        ? t('gamesPage.xboxEventBasedReadOnly')
+        : undefined
+    : undefined;
+
   return (
     <GameCard
       title={game.name}
@@ -144,6 +153,7 @@ const LibraryGameCardInner: React.FC<{
       steamLogoId={!isRetro && !isXbox ? gameId : undefined}
       sourceIcon={<SourceIcon className="h-3.5 w-3.5" />}
       sourceLabel={sourceLabel}
+      warningLabel={xboxWarningLabel}
       consoleName={isRetro ? game.consoleName : undefined}
       isInstalled={!isRetro && !isHydra && !isXbox ? isInstalled : undefined}
       installedLabel={isInstalled ? t('libraryPage.installed') : t('libraryPage.notInstalled')}
@@ -307,6 +317,7 @@ const LibraryContent: React.FC<{ onGameSelect: (game: SteamSearchResult) => void
           imageBoxArt: xg.displayImage || null,
           serviceConfigId: xg.serviceConfigId,
           isXbox360: xg.isXbox360,
+          isEventBased: xg.isEventBased,
         });
       }
 

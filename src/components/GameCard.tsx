@@ -26,6 +26,7 @@ export interface GameCardProps {
   progressPercent?: number;
   totalOnlyMode?: boolean;
   achievementsTooltip?: string;
+  warningLabel?: string;
   onClick: () => void;
 }
 
@@ -104,6 +105,7 @@ export const GameCard: React.FC<GameCardProps> = ({
   progressPercent = 0,
   totalOnlyMode = false,
   achievementsTooltip,
+  warningLabel,
   onClick,
 }) => {
   const [hoverLogoFailed, setHoverLogoFailed] = useState(false);
@@ -185,6 +187,13 @@ export const GameCard: React.FC<GameCardProps> = ({
 
       {/* Top-right expandable status pills */}
       <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1.5">
+        {warningLabel && (
+          <ExpandableBadge
+            icon={<WarningIcon className="h-3.5 w-3.5" />}
+            label={warningLabel}
+            className="bg-amber-500/20 text-amber-300 hover:bg-amber-500/30"
+          />
+        )}
         <ExpandableBadge
           icon={sourceIcon}
           label={sourceLabel}

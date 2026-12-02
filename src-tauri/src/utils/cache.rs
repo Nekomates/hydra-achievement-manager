@@ -14,6 +14,8 @@ pub struct CachedGame {
     pub achievements_current: Option<usize>,
     pub rarity: Option<HashMap<String, f64>>,
     pub hidden: Option<Vec<String>>,
+    #[serde(default)]
+    pub is_event_based: Option<bool>,
     pub last_updated: u64,
 }
 
@@ -96,6 +98,7 @@ impl CacheManager {
             achievements_current: None,
             rarity: None,
             hidden: None,
+            is_event_based: None,
             last_updated: 0,
         });
 
@@ -176,6 +179,30 @@ impl CacheManager {
             if let Some(c) = current {
                 entry.achievements_current = Some(*c);
             }
+            entry.last_updated = now;
+        }
+
+        Self::save(app_handle, &cache)
+    }
+
+    pub fn set_xbox_event_based_batch(
+        app_handle: &AppHandle,
+        updates: &[(String, bool)],
+    ) -> Result<()> {
+        if updates.is_empty() || !Self::is_cache_enabled(app_handle) {
+            return Ok(());
+        }
+
+        let mut cache = Self::load(app_handle)?;
+        use std::time::{SystemTime, UNIX_EPOCH};
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+
+        for (game_id, flag) in updates {
+            let entry = cache.games.entry(game_id.clone()).or_default();
+            entry.is_event_based = Some(*flag);
             entry.last_updated = now;
         }
 

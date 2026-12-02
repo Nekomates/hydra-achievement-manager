@@ -34,7 +34,9 @@
   },
   "gamesPage": {
     "completed": "ЗАВЕРШЕНО",
-    "platinum": "Платина"
+    "platinum": "Платина",
+    "xbox360ReadOnly": "Xbox 360 (только чтение)",
+    "xboxEventBasedReadOnly": "Событийные (только чтение)"
   },
   "searchPage": {
     "inputPlaceholder": "Поиск игр в Steam...",

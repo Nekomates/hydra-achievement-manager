@@ -38,7 +38,9 @@
   },
   "gamesPage": {
     "completed": "COMPLETADO",
-    "platinum": "Platino"
+    "platinum": "Platino",
+    "xbox360ReadOnly": "Xbox 360 (solo lectura)",
+    "xboxEventBasedReadOnly": "Basado en eventos (solo lectura)"
   },
   "searchPage": {
     "inputPlaceholder": "Buscar juegos en Steam...",

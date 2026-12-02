@@ -45,7 +45,9 @@
   },
   "gamesPage": {
     "completed": "PLATINADO",
-    "platinum": "Platina"
+    "platinum": "Platina",
+    "xbox360ReadOnly": "Xbox 360 (somente leitura)",
+    "xboxEventBasedReadOnly": "Baseado em eventos (somente leitura)"
   },
   "libraryPage": {
     "title": "Biblioteca Steam",
