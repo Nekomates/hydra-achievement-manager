@@ -42,10 +42,13 @@ import {
 import {
   TitleBarFilterMenu,
   FilterSection,
+  FilterCheckboxItem,
   FilterSortItem,
 } from "@/components/TitleBarFilterMenu";
 
-const AchievementCard: React.FC<{
+const achievementsSessionCache: Record<string, Achievement[]> = {};
+
+const AchievementCardInner: React.FC<{
   achievement: Achievement;
   status: AchievementStatus;
   onToggle: () => void;
@@ -53,6 +56,7 @@ const AchievementCard: React.FC<{
   onTimestampClear: () => void;
   showUnlockRateBar?: boolean;
   selectionIndex?: number;
+  isAlreadyUnlocked?: boolean;
   readOnly?: boolean;
 }> = ({
   achievement,
@@ -62,6 +66,7 @@ const AchievementCard: React.FC<{
   onTimestampClear,
   showUnlockRateBar = false,
   selectionIndex,
+  isAlreadyUnlocked = false,
   readOnly,
 }) => {
   const isCompleted = readOnly || status.completed;
@@ -133,7 +138,7 @@ const AchievementCard: React.FC<{
           onToggle();
         }
       }}
-      className={`group relative flex h-[140px] flex-col justify-between gap-2.5 rounded-(--radius-card) p-3.5 transition-colors duration-150 cursor-pointer select-none outline-none focus-visible:ring-2 focus-visible:ring-ring/60 ${
+      className={`group relative flex h-[140px] [content-visibility:auto] [contain-intrinsic-size:140px] flex-col justify-between gap-2.5 rounded-(--radius-card) p-3.5 transition-colors duration-150 cursor-pointer select-none outline-none focus-visible:ring-2 focus-visible:ring-ring/60 ${
         isCompleted
           ? "bg-primary/[0.08] hover:bg-primary/[0.12]"
           : "bg-card hover:bg-secondary/50"
@@ -165,6 +170,18 @@ const AchievementCard: React.FC<{
                 <span className="inline-flex h-5 items-center rounded-md bg-primary/15 px-1.5 text-[11px] font-medium tabular-nums text-primary">
                   #{selectionIndex}
                 </span>
+              )}
+              {isAlreadyUnlocked && (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <span className="inline-flex size-5 items-center justify-center rounded-md bg-secondary/90 text-muted-foreground-1">
+                        <TrophyIcon className="size-3" />
+                      </span>
+                    }
+                  />
+                  <TooltipContent side="bottom">{t("achievementsPage.filterUnlocked")}</TooltipContent>
+                </Tooltip>
               )}
               <div
                 className={`inline-flex h-5 items-center overflow-hidden rounded-md transition-colors duration-150 ${
@@ -249,6 +266,8 @@ const AchievementCard: React.FC<{
   );
 };
 
+const AchievementCard = React.memo(AchievementCardInner);
+
 interface AchievementsContentProps {
   game: SteamSearchResult | null;
   searchQuery: string;
@@ -285,6 +304,11 @@ interface AchievementsContentProps {
     status: AchievementStatus,
     sourcePath?: string | null,
   ) => void;
+  onAchievementStatusBatchUpdate?: (
+    gameId: number,
+    updates: Record<string, AchievementStatus>,
+    sourcePath?: string | null,
+  ) => void;
 }
 
 const AchievementsContent: React.FC<AchievementsContentProps> = ({
@@ -298,14 +322,22 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
   onGlobalUnlock,
   onExportStart,
   onAchievementStatusUpdate,
+  onAchievementStatusBatchUpdate,
 }) => {
   const { t } = useI18n();
   const { games: monitoredGames } = useMonitoredAchievements();
   const [sortType, setSortType] = useState<
-    "alphabetical" | "percent" | "unlockTime" | "selectionOrder"
+    "alphabetical" | "percent" | "unlockTime"
   >("alphabetical");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [statusFilter, setStatusFilter] = useState<"all" | "unlocked" | "locked">("all");
+  const [unlockInSelectionOrder, setUnlockInSelectionOrder] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("unlock_in_selection_order") === "true";
+    } catch {
+      return false;
+    }
+  });
   const [selectionOrder, setSelectionOrder] = useState<string[]>([]);
   const [unlockMode, setUnlockMode] = useState<UnlockMode>("current");
   const [customTimestamp, setCustomTimestamp] = useState<Timestamp>({
@@ -321,8 +353,24 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
   const [settingsRevision, setSettingsRevision] = useState(0);
   const { timeFormat } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
-  const achievementsCacheRef = useRef<Record<string, Achievement[]>>({});
   const sourceStatusInitializedRef = useRef<Set<string>>(new Set());
+  const monitoredGamesRef = useRef(monitoredGames);
+  monitoredGamesRef.current = monitoredGames;
+  const achievementStatusRef = useRef(achievementStatus);
+  achievementStatusRef.current = achievementStatus;
+
+  const applyBatchStatusUpdate = (updates: Record<string, AchievementStatus>) => {
+    if (!game) return;
+    const entries = Object.entries(updates);
+    if (entries.length === 0) return;
+    if (onAchievementStatusBatchUpdate) {
+      onAchievementStatusBatchUpdate(game.id, updates, preferredSourcePath);
+    } else {
+      entries.forEach(([name, st]) => {
+        onAchievementStatusUpdate(game.id, name, st, preferredSourcePath);
+      });
+    }
+  };
 
   const hasSelected = game
     ? Object.values(achievementStatus[game.id] || {}).some(
@@ -334,47 +382,54 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
     setSelectionOrder([]);
   }, [game?.id, preferredSourcePath]);
 
+  const toggleUnlockInSelectionOrder = () => {
+    setUnlockInSelectionOrder((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("unlock_in_selection_order", String(next));
+      } catch { /* ignore */ }
+      if (!next) {
+        setSelectionOrder([]);
+      } else if (game) {
+        const selected = Object.entries(achievementStatusRef.current[game.id] || {})
+          .filter(([, st]) => st.completed)
+          .map(([name]) => name);
+        setSelectionOrder(selected);
+      }
+      return next;
+    });
+  };
+
   const handleToggleWithOrder = (internalName: string, currentlyCompleted: boolean) => {
     if (!game) return;
-    setSelectionOrder((prev) => {
-      if (currentlyCompleted) {
-        return prev.filter((name) => name !== internalName);
-      }
-      return prev.includes(internalName) ? prev : [...prev, internalName];
-    });
+    if (unlockInSelectionOrder) {
+      setSelectionOrder((prev) => {
+        if (currentlyCompleted) {
+          return prev.filter((name) => name !== internalName);
+        }
+        return prev.includes(internalName) ? prev : [...prev, internalName];
+      });
+    }
     onAchievementToggle(game.id, internalName, preferredSourcePath);
   };
 
   const toggleAllAchievements = () => {
     if (!game) return;
     const allNames = gameAchievements.map((ach) => ach.internalName);
-    if (hasSelected) {
-      setSelectionOrder([]);
-      allNames.forEach((name) => {
-        onAchievementStatusUpdate(
-          game.id,
-          name,
-          {
-            completed: false,
-            timestamp: emptyTimestamp(),
-          },
-          preferredSourcePath,
-        );
-      });
-    } else {
-      setSelectionOrder(filteredAchievements.map((ach) => ach.internalName));
-      allNames.forEach((name) => {
-        onAchievementStatusUpdate(
-          game.id,
-          name,
-          {
-            completed: true,
-            timestamp: emptyTimestamp(),
-          },
-          preferredSourcePath,
-        );
-      });
+    const nextCompleted = !hasSelected;
+    setSelectionOrder(
+      nextCompleted && unlockInSelectionOrder
+        ? filteredAchievements.map((ach) => ach.internalName)
+        : [],
+    );
+    const batchUpdates: Record<string, AchievementStatus> = {};
+    for (const name of allNames) {
+      batchUpdates[name] = {
+        completed: nextCompleted,
+        timestamp: emptyTimestamp(),
+      };
     }
+    applyBatchStatusUpdate(batchUpdates);
   };
 
   useEffect(() => {
@@ -392,7 +447,16 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
         return;
       }
 
-      achievementsCacheRef.current = {};
+      if (detail?.gameId) {
+        const prefix = `${detail.gameId}::`;
+        for (const key of Object.keys(achievementsSessionCache)) {
+          if (key.startsWith(prefix)) delete achievementsSessionCache[key];
+        }
+      } else {
+        for (const key of Object.keys(achievementsSessionCache)) {
+          delete achievementsSessionCache[key];
+        }
+      }
       sourceStatusInitializedRef.current.clear();
       setSettingsRevision((revision) => revision + 1);
     };
@@ -431,7 +495,7 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
           ? `${preferredSourcePath}:${steamAchievementSource}`
           : preferredSourcePath,
       );
-      const cachedAchievements = achievementsCacheRef.current[sourceCacheKey];
+      const cachedAchievements = achievementsSessionCache[sourceCacheKey];
       if (cachedAchievements) {
         setGameAchievements(cachedAchievements);
         setLoadingAchievements(false);
@@ -492,6 +556,7 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
             iconLocked: ach.iconLocked || ach.icongray || ach.icon_gray || ach.icon || "",
             percent: ach.percent ?? ach.globalUnlockPercentage,
             hidden: ach.hidden,
+            unlocked: !!(ach.unlocked ?? (ach.achieved === true || ach.achieved === 1)),
           }));
         } else {
           achievements = result.achievements.map((ach: any) => ({
@@ -503,10 +568,11 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
             iconLocked: ach.iconLocked || ach.icongray || ach.icon_gray || ach.icon || "",
             percent: ach.percent ?? ach.globalUnlockPercentage,
             hidden: ach.hidden,
+            unlocked: !!(ach.unlocked ?? (ach.achieved === true || ach.achieved === 1)),
           }));
         }
         setGameAchievements(achievements);
-        achievementsCacheRef.current[sourceCacheKey] = achievements;
+        achievementsSessionCache[sourceCacheKey] = achievements;
 
         const shouldUseSteamStatus =
           isSteamSourceSelected ||
@@ -520,21 +586,24 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
 
         const monitoredGame = isSteamSourceSelected
           ? null
-          : monitoredGames.find((g) => {
+          : monitoredGamesRef.current.find((g) => {
               if (g.gameId !== game.id.toString()) return false;
-              return normalizePath(g.directory) === normalizedPreferredPath;
+              return !normalizedPreferredPath || normalizePath(g.directory) === normalizedPreferredPath;
             });
+
+        const currentGameStatuses = achievementStatusRef.current[game.id] || {};
+        const batchUpdates: Record<string, AchievementStatus> = {};
 
         if (
           !sourceStatusInitializedRef.current.has(sourceCacheKey) &&
           shouldUseSteamStatus
         ) {
-          result.achievements.forEach((ach: any) => {
+          for (const ach of result.achievements as any[]) {
             const isUnlocked = ach.achieved === true || ach.achieved === 1 || ach.unlocked === true;
             const internalName = ach.apiname || ach.name || ach.id;
 
             if (isUnlocked && internalName) {
-              const currentStatus = achievementStatus[game.id]?.[internalName];
+              const currentStatus = currentGameStatuses[internalName];
               const isLocallySet =
                 currentStatus &&
                 (currentStatus.completed !== false ||
@@ -549,20 +618,13 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
                 unlockTime > 0;
 
               if (!isLocallySet || needsTimestampHydration) {
-                const timestamp = unixSecondsToTimestamp(unlockTime, timeFormat);
-
-                onAchievementStatusUpdate(
-                  game.id,
-                  internalName,
-                  {
-                    completed: true,
-                    timestamp: timestamp,
-                  },
-                  preferredSourcePath,
-                );
+                batchUpdates[internalName] = {
+                  completed: true,
+                  timestamp: unixSecondsToTimestamp(unlockTime, timeFormat),
+                };
               }
             }
-          });
+          }
         }
 
         if (
@@ -575,68 +637,52 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
               .replace(/^achievement_/, "")
               .replace(/[^a-z0-9]/g, "");
 
-          monitoredGame.achievements.forEach((monitoredAch) => {
-            if (monitoredAch.achieved) {
-              let matchingAch = achievements.find(
-                (ach) =>
-                  ach.internalName.toLowerCase() ===
-                  monitoredAch.name.toLowerCase(),
-              );
+          // Index achievements in O(N) instead of scanning with .find() per monitored achievement.
+          const byLowerInternal = new Map<string, Achievement>();
+          const byNormalizedKey = new Map<string, Achievement>();
+          for (const ach of achievements) {
+            const lower = ach.internalName.toLowerCase();
+            if (!byLowerInternal.has(lower)) byLowerInternal.set(lower, ach);
+            const normInternal = normalizeAchievementKey(ach.internalName || "");
+            if (normInternal && !byNormalizedKey.has(normInternal)) byNormalizedKey.set(normInternal, ach);
+            const normDisplay = normalizeAchievementKey(ach.displayName || "");
+            if (normDisplay && !byNormalizedKey.has(normDisplay)) byNormalizedKey.set(normDisplay, ach);
+          }
 
-              if (!matchingAch) {
-                const prefixedName = `ACHIEVEMENT_${monitoredAch.name}`;
-                matchingAch = achievements.find(
-                  (ach) =>
-                    ach.internalName.toLowerCase() ===
-                    prefixedName.toLowerCase(),
-                );
+          for (const monitoredAch of monitoredGame.achievements) {
+            if (!monitoredAch.achieved) continue;
+            const rawName = monitoredAch.name || "";
+            const matchingAch =
+              byLowerInternal.get(rawName.toLowerCase()) ||
+              byLowerInternal.get(`achievement_${rawName.toLowerCase()}`) ||
+              byNormalizedKey.get(normalizeAchievementKey(rawName));
+
+            if (matchingAch) {
+              if (!matchingAch.unlocked) {
+                matchingAch.unlocked = true;
+                setGameAchievements([...achievements]);
               }
+              const currentStatus = currentGameStatuses[matchingAch.internalName];
+              const hasBeenModified =
+                currentStatus &&
+                (currentStatus.completed !== false ||
+                  currentStatus.timestamp.day !== "" ||
+                  currentStatus.timestamp.month !== "" ||
+                  currentStatus.timestamp.year !== "" ||
+                  currentStatus.timestamp.hour !== "" ||
+                  currentStatus.timestamp.minute !== "");
 
-              if (!matchingAch) {
-                const monitoredKey = normalizeAchievementKey(
-                  monitoredAch.name || "",
-                );
-                matchingAch = achievements.find(
-                  (ach) =>
-                    normalizeAchievementKey(ach.internalName || "") ===
-                      monitoredKey ||
-                    normalizeAchievementKey(ach.displayName || "") ===
-                      monitoredKey,
-                );
-              }
-
-              if (matchingAch) {
-                const currentStatus =
-                  achievementStatus[game.id]?.[matchingAch.internalName];
-                const hasBeenModified =
-                  currentStatus &&
-                  (currentStatus.completed !== false ||
-                    currentStatus.timestamp.day !== "" ||
-                    currentStatus.timestamp.month !== "" ||
-                    currentStatus.timestamp.year !== "" ||
-                    currentStatus.timestamp.hour !== "" ||
-                    currentStatus.timestamp.minute !== "");
-
-                if (!hasBeenModified) {
-                  const timestamp = unixSecondsToTimestamp(
-                    monitoredAch.unlockTime,
-                    timeFormat,
-                  );
-
-                  onAchievementStatusUpdate(
-                    game.id,
-                    matchingAch.internalName,
-                    {
-                      completed: true,
-                      timestamp: timestamp,
-                    },
-                    preferredSourcePath,
-                  );
-                }
+              if (!hasBeenModified && !batchUpdates[matchingAch.internalName]) {
+                batchUpdates[matchingAch.internalName] = {
+                  completed: true,
+                  timestamp: unixSecondsToTimestamp(monitoredAch.unlockTime, timeFormat),
+                };
               }
             }
-          });
+          }
         }
+
+        applyBatchStatusUpdate(batchUpdates);
 
         if (!shouldUseSteamStatus || result.achievements.length > 0) {
           sourceStatusInitializedRef.current.add(sourceCacheKey);
@@ -650,9 +696,54 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
     };
 
     fetchAchievements();
-  }, [game, monitoredGames, timeFormat, preferredSourcePath, settingsRevision]);
+  }, [game?.id, timeFormat, preferredSourcePath, settingsRevision]);
 
   const achievements = gameAchievements;
+
+  const alreadyUnlockedSet = useMemo(() => {
+    const unlocked = new Set<string>();
+    for (const ach of achievements) {
+      if (ach.unlocked) unlocked.add(ach.internalName);
+    }
+    if (!game || preferredSourcePath?.startsWith("steam://")) {
+      return unlocked;
+    }
+
+    const normalizePath = (p: string) =>
+      p.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+    const normalizedPreferred = preferredSourcePath ? normalizePath(preferredSourcePath) : null;
+    const monitoredGame = monitoredGames.find((g) => {
+      if (g.gameId !== game.id.toString()) return false;
+      return !normalizedPreferred || normalizePath(g.directory) === normalizedPreferred;
+    });
+    if (!monitoredGame || !Array.isArray(monitoredGame.achievements)) {
+      return unlocked;
+    }
+
+    const normalizeKey = (value: string) =>
+      value.toLowerCase().replace(/^achievement_/, "").replace(/[^a-z0-9]/g, "");
+    const byLowerInternal = new Map<string, Achievement>();
+    const byNormalizedKey = new Map<string, Achievement>();
+    for (const ach of achievements) {
+      const lower = ach.internalName.toLowerCase();
+      if (!byLowerInternal.has(lower)) byLowerInternal.set(lower, ach);
+      const normInternal = normalizeKey(ach.internalName || "");
+      if (normInternal && !byNormalizedKey.has(normInternal)) byNormalizedKey.set(normInternal, ach);
+      const normDisplay = normalizeKey(ach.displayName || "");
+      if (normDisplay && !byNormalizedKey.has(normDisplay)) byNormalizedKey.set(normDisplay, ach);
+    }
+
+    for (const monitoredAch of monitoredGame.achievements) {
+      if (!monitoredAch.achieved) continue;
+      const rawName = monitoredAch.name || "";
+      const matched =
+        byLowerInternal.get(rawName.toLowerCase()) ||
+        byLowerInternal.get(`achievement_${rawName.toLowerCase()}`) ||
+        byNormalizedKey.get(normalizeKey(rawName));
+      if (matched) unlocked.add(matched.internalName);
+    }
+    return unlocked;
+  }, [achievements, monitoredGames, game?.id, preferredSourcePath]);
 
   const getTimestampValue = useCallback(timestampToMillis, []);
 
@@ -698,11 +789,6 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
       );
     }
 
-    const selectionRank = new Map<string, number>();
-    selectionOrder.forEach((name, idx) => {
-      selectionRank.set(name, idx);
-    });
-
     result.sort((a, b) => {
       if (sortType === "alphabetical") {
         const valA = a.displayName.toLowerCase();
@@ -722,15 +808,6 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
           return a.displayName.localeCompare(b.displayName);
         }
         return sortDirection === "asc" ? pctA - pctB : pctB - pctA;
-      } else if (sortType === "selectionOrder") {
-        const rankA = selectionRank.get(a.internalName);
-        const rankB = selectionRank.get(b.internalName);
-        if (rankA == null && rankB == null) {
-          return a.displayName.localeCompare(b.displayName);
-        }
-        if (rankA == null) return 1;
-        if (rankB == null) return -1;
-        return sortDirection === "asc" ? rankA - rankB : rankB - rankA;
       } else {
         const statusA = achievementStatus[game.id]?.[a.internalName];
         const statusB = achievementStatus[game.id]?.[b.internalName];
@@ -764,13 +841,18 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
     sortType,
     sortDirection,
     achievementStatus,
-    selectionOrder,
     game?.id,
     getTimestampValue,
   ]);
 
   const handleUnlockConfirm = (path: string) => {
-    onGlobalUnlock(unlockMode, customTimestamp, path, gameAchievements, selectionOrder);
+    onGlobalUnlock(
+      unlockMode,
+      customTimestamp,
+      path,
+      gameAchievements,
+      unlockInSelectionOrder ? selectionOrder : undefined,
+    );
     setIsUnlockModalOpen(false);
   };
 
@@ -810,6 +892,11 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
               {hasSelected ? <LockIcon className="size-3.5 shrink-0" /> : <CheckIcon className="size-3.5 shrink-0" />}
               <span className="truncate">{hasSelected ? t("achievementsPage.unselectAll") : t("achievementsPage.selectAll")}</span>
             </button>
+            <FilterCheckboxItem
+              label="Unlock in selection order"
+              checked={unlockInSelectionOrder}
+              onChange={toggleUnlockInSelectionOrder}
+            />
           </FilterSection>
           <div className="h-px bg-border mx-1" />
           <FilterSection label="Sort" defaultOpen>
@@ -848,19 +935,6 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
                   setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
                 } else {
                   setSortType("unlockTime");
-                  setSortDirection("asc");
-                }
-              }}
-            />
-            <FilterSortItem
-              label="Selection order"
-              active={sortType === "selectionOrder"}
-              direction={sortDirection}
-              onClick={() => {
-                if (sortType === "selectionOrder") {
-                  setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
-                } else {
-                  setSortType("selectionOrder");
                   setSortDirection("asc");
                 }
               }}
@@ -942,7 +1016,12 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
                     achievement={ach}
                     status={status}
                     showUnlockRateBar={isRetroAchievementsSource || isXboxSource}
-                    selectionIndex={status.completed && selectionIdx >= 0 ? selectionIdx + 1 : undefined}
+                    selectionIndex={
+                      unlockInSelectionOrder && status.completed && selectionIdx >= 0
+                        ? selectionIdx + 1
+                        : undefined
+                    }
+                    isAlreadyUnlocked={alreadyUnlockedSet.has(ach.internalName)}
                     readOnly={false}
                     onToggle={() =>
                       handleToggleWithOrder(ach.internalName, status.completed)

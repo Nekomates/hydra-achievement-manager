@@ -121,15 +121,8 @@ const App: React.FC = () => {
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(ACHIEVEMENT_STATUS_CACHE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') {
-        setAchievementStatus(parsed as Record<string, Record<string, AchievementStatus>>);
-      }
-    } catch (error) {
-      console.warn('Failed to load achievement status cache:', error);
-    }
+      localStorage.removeItem(ACHIEVEMENT_STATUS_CACHE_KEY);
+    } catch { /* ignore */ }
   }, []);
 
   const { timeFormat, sidebarWidth, setSidebarWidth } = useTheme();
@@ -251,13 +244,7 @@ const App: React.FC = () => {
     };
   }, [isResizing, handleResizing, handleResizeEnd]);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(ACHIEVEMENT_STATUS_CACHE_KEY, JSON.stringify(achievementStatus));
-    } catch (error) {
-      console.warn('Failed to save achievement status cache:', error);
-    }
-  }, [achievementStatus]);
+  // Pending achievement selections are kept only in memory and hydrated from the actual source.
 
   // Convert timestamps when time format changes
   useEffect(() => {
@@ -375,12 +362,12 @@ const App: React.FC = () => {
     });
   };
 
-  const handleAchievementStatusUpdate = (
+  const handleAchievementStatusBatchUpdate = (
     gameId: number,
-    achievementName: string,
-    status: AchievementStatus,
+    updates: Record<string, AchievementStatus>,
     sourcePath?: string | null
   ) => {
+    if (Object.keys(updates).length === 0) return;
     const resolvedSourcePath = sourcePath !== undefined
       ? sourcePath
       : (selectedGame?.id === gameId ? selectedGameSourcePath : null);
@@ -389,9 +376,18 @@ const App: React.FC = () => {
       ...prev,
       [sourceKey]: {
         ...(prev[sourceKey] || {}),
-        [achievementName]: status,
+        ...updates,
       },
     }));
+  };
+
+  const handleAchievementStatusUpdate = (
+    gameId: number,
+    achievementName: string,
+    status: AchievementStatus,
+    sourcePath?: string | null
+  ) => {
+    handleAchievementStatusBatchUpdate(gameId, { [achievementName]: status }, sourcePath);
   };
 
   const resetGameAchievementStatus = (gameId: number, sourcePath?: string | null) => {
@@ -438,10 +434,13 @@ const App: React.FC = () => {
         .map((key) => achievementStatus[key])
         .find((bucket) => bucket && Object.keys(bucket).length > 0) || {};
 
+    const useSelectionOrder = Boolean(selectionOrder && selectionOrder.length > 0);
     const selectionRank = new Map<string, number>();
-    (selectionOrder || []).forEach((name, idx) => {
-      if (!selectionRank.has(name)) selectionRank.set(name, idx);
-    });
+    if (useSelectionOrder && selectionOrder) {
+      selectionOrder.forEach((name, idx) => {
+        if (!selectionRank.has(name)) selectionRank.set(name, idx);
+      });
+    }
 
     const rawAchievements = (isSteam && allAchievements)
       ? allAchievements.flatMap(ach => {
@@ -463,18 +462,22 @@ const App: React.FC = () => {
           needsTimestamp: isTimestampEmpty(status.timestamp),
         }));
 
-    rawAchievements.sort((a, b) => {
-      const rankA = selectionRank.get(a.name) ?? Number.MAX_SAFE_INTEGER;
-      const rankB = selectionRank.get(b.name) ?? Number.MAX_SAFE_INTEGER;
-      return rankA - rankB;
-    });
+    if (useSelectionOrder) {
+      rawAchievements.sort((a, b) => {
+        const rankA = selectionRank.get(a.name) ?? Number.MAX_SAFE_INTEGER;
+        const rankB = selectionRank.get(b.name) ?? Number.MAX_SAFE_INTEGER;
+        return rankA - rankB;
+      });
+    }
 
     const pendingCount = rawAchievements.filter((a) => a.needsTimestamp).length;
     const nowMs = Date.now();
     const randomDates = mode === 'random' && pendingCount > 0
       ? Array.from({ length: pendingCount }, () => nowMs - Math.random() * 365 * 24 * 60 * 60 * 1000)
-          .sort((a, b) => a - b)
       : [];
+    if (useSelectionOrder && randomDates.length > 1) {
+      randomDates.sort((a, b) => a - b);
+    }
 
     let pendingIdx = 0;
     const achievements = rawAchievements.map((item) => {
@@ -552,7 +555,17 @@ const App: React.FC = () => {
           return;
         }
 
-        const result = await unlockXboxAchievements(gameId, scid, validIds);
+        let result = { unlocked: 0, skipped: 0, message: '' };
+        if (useSelectionOrder && validIds.length > 1) {
+          for (const id of validIds) {
+            const step = await unlockXboxAchievements(gameId, scid, [id]);
+            result.unlocked += step.unlocked;
+            result.skipped += step.skipped;
+            result.message = step.message || result.message;
+          }
+        } else {
+          result = await unlockXboxAchievements(gameId, scid, validIds);
+        }
         if (removedAchievements.length > 0) {
           toast.info('Some changes skipped', {
             description: 'Xbox Live does not support removing already unlocked achievements.',
@@ -953,6 +966,7 @@ const App: React.FC = () => {
           onGlobalUnlock={handleGlobalUnlock}
           onExportStart={handleExportStart}
           onAchievementStatusUpdate={handleAchievementStatusUpdate}
+          onAchievementStatusBatchUpdate={handleAchievementStatusBatchUpdate}
         />;
       default:
         return null;
