@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useCallback } from 'react';
 import TitleBar from './components/TitleBar';
 import WindowResizeHandles from './components/WindowResizeHandles';
 import Sidebar from './components/Sidebar';
@@ -6,16 +6,10 @@ import { TABS } from './constants';
 import { SteamSearchResult, Achievement, AchievementStatus, Timestamp, TimeFormat } from './types';
 import SearchContent from './components/SearchContent';
 import { UnlockMode } from './components/GlobalTimestampManager';
-import SettingsView from './components/SettingsView';
 import DirectorySelectionModal from './components/DirectorySelectionModal';
 import { useTheme } from './contexts/ThemeContext';
 import { useI18n } from './contexts/I18nContext';
 import { useMonitoredAchievements } from './contexts/MonitoredAchievementsContext';
-import GamesContent from './pages/Games';
-import LibraryContent from './pages/Library';
-import AchievementsContent from './pages/Achievements';
-import ExportPage from './pages/Export';
-import InitialWizard from './pages/InitialWizard';
 import { awardRetroAchievement, deleteRetroAchievementUnlock, getXboxGameAchievements, unlockXboxAchievements, unlockAchievements, reloadAchievements, getAchievementsForGameSource, getSteamLibraryInfo, getAchievementIniLastModified, loadSettings } from './tauri-api';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -32,6 +26,13 @@ import {
 } from './formatters';
 
 type View = 'main' | 'export' | 'settings';
+
+const GamesContent = lazy(() => import('./pages/Games'));
+const LibraryContent = lazy(() => import('./pages/Library'));
+const AchievementsContent = lazy(() => import('./pages/Achievements'));
+const ExportPage = lazy(() => import('./pages/Export'));
+const InitialWizard = lazy(() => import('./pages/InitialWizard'));
+const SettingsView = lazy(() => import('./components/SettingsView'));
 
 const MIN_SIDEBAR_WIDTH = 80;
 const MAX_SIDEBAR_WIDTH = 500;
@@ -985,7 +986,7 @@ const App: React.FC = () => {
 
   if (showWizard) {
     return (
-      <>
+      <Suspense fallback={<div className={`fixed inset-0 bg-chrome ${windowRoundingClass}`} />}>
         <InitialWizard
           isWindowMaximized={isWindowMaximized}
           onFinish={() => {
@@ -994,7 +995,7 @@ const App: React.FC = () => {
           }}
         />
         <Toaster position="bottom-right" />
-      </>
+      </Suspense>
     );
   }
 
@@ -1007,7 +1008,7 @@ const App: React.FC = () => {
           onSearchQueryChange={currentView === 'main' ? setGlobalSearchQuery : undefined}
         />
         {currentView === 'settings' ? (
-          <SettingsView
+          <Suspense fallback={null}><SettingsView
             onClose={() => setCurrentView('main')}
             onNotifyToast={(toastData) => {
               if (toastData.type === 'success') {
@@ -1016,7 +1017,7 @@ const App: React.FC = () => {
                 toast(toastData.title, { description: toastData.message, duration: toastData.durationMs || 3000 });
               }
             }}
-          />
+          /></Suspense>
         ) : (
           <div
             className="flex flex-1 overflow-hidden bg-chrome"
@@ -1042,14 +1043,14 @@ const App: React.FC = () => {
               className={`flex-1 min-w-0 bg-panel transition-all duration-300 ${currentView === 'main' ? 'rounded-(--radius-panel) border-[0.5px] border-border mr-2 mb-2 mt-0' : 'rounded-(--radius-panel) border-[0.5px] border-border mx-2 mb-2 mt-0'} ${currentView === 'export' || isLayoutManaged ? 'overflow-hidden' : 'overflow-y-auto'} ${activeTabId === 'jogos' ? 'no-scrollbar' : ''}`}
             >
               <div className={currentView === 'main' && isLayoutManaged ? 'h-full px-8 py-4' : (currentView === 'main' ? 'px-8 py-4' : 'h-full')}>
-                {currentView === 'export' && selectedGame ? (
+                <Suspense fallback={null}>{currentView === 'export' && selectedGame ? (
                   <ExportPage
                     game={selectedGame}
                     onFinish={handleExportFinish}
                   />
                 ) : (
                   renderContent()
-                )}
+                )}</Suspense>
               </div>
             </main>
           </div>

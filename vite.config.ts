@@ -32,6 +32,15 @@ export default defineConfig(({ mode }) => {
     envPrefix: ['VITE_', 'TAURI_'],
 
     build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) {
+              return 'react-runtime';
+            }
+          },
+        },
+      },
       // Tauri uses Chromium on Windows and WebKit on macOS and Linux
       target: process.env.TAURI_PLATFORM == 'windows'
         ? 'chrome105'
