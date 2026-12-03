@@ -453,7 +453,10 @@
       "saveDialogTitle": "Salvar backup de conquistas",
       "openDialogTitle": "Selecionar backup de conquistas",
       "restoreSuccess": "Restore concluído com sucesso! {restored} entradas restauradas, {skipped} ignoradas.",
-      "backupCreated": "Backup criado com sucesso!"
+      "backupCreated": "Backup criado com sucesso!",
+      "backupFailed": "Não foi possível criar o backup.",
+      "restoreFailed": "Não foi possível concluir a restauração.",
+      "steamSnapshotFailed": "O backup não foi criado. Não foi possível ler as conquistas Steam dos jogos: {games}."
     },
     "appearance": {
       "tab": "Aparência",

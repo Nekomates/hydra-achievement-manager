@@ -143,16 +143,10 @@ pub async fn create_achievements_backup(
         .unwrap_or_default()
         .into_iter()
         .collect();
-    let filtered_games: Vec<_> = match selected_game_ids {
-        None => games,
-        Some(ids) if ids.is_empty() => Vec::new(),
-        Some(_) => {
-            games
-                .into_iter()
-                .filter(|g| selected_set.contains(&g.game_id))
-                .collect()
-        }
-    };
+    let selected_filter_active = selected_game_ids.is_some();
+    let filtered_games = games.into_iter().filter(|game| {
+        !selected_filter_active || selected_set.contains(&game.game_id)
+    });
 
     let should_include_settings = include_settings.unwrap_or(true);
     let settings_snapshot = if should_include_settings {
@@ -161,12 +155,7 @@ pub async fn create_achievements_backup(
         None
     };
 
-    if filtered_games.is_empty() && settings_snapshot.is_none() {
-        return Err("No games or settings available for backup".to_string());
-    }
-
     let mut backup_games: Vec<BackupGameEntry> = filtered_games
-        .into_iter()
         .map(|game| BackupGameEntry {
             file_format: detect_game_file_format(&game.directory, &game.game_id),
             game_id: game.game_id,
@@ -181,7 +170,6 @@ pub async fn create_achievements_backup(
         .map(|d| d.timestamp())
         .unwrap_or_else(|_| chrono::Utc::now().timestamp());
 
-    let selected_filter_active = !selected_set.is_empty();
     let mut seen_steam = HashSet::<String>::new();
     for steam_entry in steam_entries.unwrap_or_default() {
         if steam_entry.game_id.trim().is_empty() {
@@ -201,6 +189,10 @@ pub async fn create_achievements_backup(
             last_modified: backup_created_at_unix,
             achievements: steam_entry.achievements,
         });
+    }
+
+    if backup_games.is_empty() && settings_snapshot.is_none() {
+        return Err("No games or settings available for backup".to_string());
     }
 
     let backup = BackupFile {
@@ -285,6 +277,15 @@ pub async fn apply_achievements_restore(
 
     let mut restored_entries = 0usize;
     let mut skipped_entries = 0usize;
+    let mut restore_plan = Vec::new();
+    let settings_to_restore = if should_restore_settings {
+        backup.settings.as_ref().map(|settings| {
+            parse_settings_strategy(settings_strategy.as_deref().unwrap_or("backup"))
+                .map(|strategy| (settings, strategy))
+        }).transpose()?
+    } else {
+        None
+    };
 
     for (index, item) in backup.games.iter().enumerate() {
         if !selected_set.is_empty() && !selected_set.contains(&index) {
@@ -325,22 +326,32 @@ pub async fn apply_achievements_restore(
             continue;
         }
 
-        restore_entry(item, &state)?;
+        restore_plan.push(item);
+    }
+
+    for item in restore_plan {
+        if let Err(error) = restore_entry(item, &state) {
+            let _ = app_handle.emit("achievements-updated", ());
+            return Err(format!(
+                "Restore stopped after {restored_entries} completed entries. Game {} may have been partially updated: {error}",
+                item.game_id
+            ));
+        }
         restored_entries += 1;
     }
 
     let mut restored_settings = false;
-    if should_restore_settings {
-        if let Some(settings) = backup.settings.as_ref() {
-            let strategy =
-                parse_settings_strategy(settings_strategy.as_deref().unwrap_or("backup"))?;
-            restored_settings = restore_settings_from_backup(settings, &app_handle, strategy)?;
+    if let Some((settings, strategy)) = settings_to_restore {
+        match restore_settings_from_backup(settings, &app_handle, strategy) {
+            Ok(restored) => restored_settings = restored,
+            Err(error) => {
+                let _ = app_handle.emit("achievements-updated", ());
+                return Err(format!("Settings restore failed after {restored_entries} entries were restored: {error}"));
+            }
         }
     }
 
-    app_handle
-        .emit("achievements-updated", ())
-        .map_err(|e| e.to_string())?;
+    let _ = app_handle.emit("achievements-updated", ());
 
     Ok(RestoreApplyResult {
         backup_path,

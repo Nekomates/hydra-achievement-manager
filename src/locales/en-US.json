@@ -453,7 +453,10 @@
       "saveDialogTitle": "Save achievements backup",
       "openDialogTitle": "Select achievements backup",
       "restoreSuccess": "Restore completed successfully! {restored} entries restored, {skipped} skipped.",
-      "backupCreated": "Backup created successfully!"
+      "backupCreated": "Backup created successfully!",
+      "backupFailed": "Could not create the backup.",
+      "restoreFailed": "Could not complete the restore.",
+      "steamSnapshotFailed": "Backup was not created. Could not read Steam achievements for games: {games}."
     },
     "appearance": {
       "tab": "Appearance",

@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import {
   applyAchievementsRestore,
   createAchievementsBackup,
-  getGameAchievements,
+  getSteamGameAchievements,
   getGameNames,
   getSteamGames,
   isSteamAvailable,
@@ -374,49 +375,27 @@ const BackupSettings: React.FC = () => {
         )
         .map((group) => group.gameId);
 
-      let steamEntries: Array<{
-        gameId: string;
-        achievements: Array<{ name: string; achieved: boolean; unlockTime: number }>;
-      }> = [];
-
-      if (selectedSteamIds.length > 0) {
-        const steamAvailable = await isSteamAvailable().catch(() => false);
-        if (steamAvailable) {
-          const resolved = await Promise.all(
-            selectedSteamIds.map(async (gameId) => {
-              try {
-                const result = await getGameAchievements(gameId);
-                const achievements = (result?.achievements || [])
-                  .map((ach: any) => {
-                    const name = ach.name || ach.apiname;
-                    if (!name) return null;
-                    const achieved = ach.achieved === true || ach.achieved === 1;
-                    const unlockTime = Number(ach.unlockTime ?? ach.unlocktime ?? 0) || 0;
-                    return { name, achieved, unlockTime };
-                  })
-                  .filter(Boolean) as Array<{
-                  name: string;
-                  achieved: boolean;
-                  unlockTime: number;
-                }>;
-
-                return { gameId, achievements };
-              } catch (error) {
-                console.warn(`Failed to snapshot Steam achievements for ${gameId}:`, error);
-                return null;
-              }
-            }),
-          );
-
-          steamEntries = resolved.filter(
-            (
-              item,
-            ): item is {
-              gameId: string;
-              achievements: Array<{ name: string; achieved: boolean; unlockTime: number }>;
-            } => Boolean(item),
-          );
+      const steamEntries = [];
+      const failedSteamIds: string[] = [];
+      for (const gameId of selectedSteamIds) {
+        try {
+          const achievements = (await getSteamGameAchievements(Number(gameId))).map((ach) => ({
+            name: ach.apiname || ach.name,
+            achieved: ach.achieved,
+            unlockTime: ach.unlockTime,
+          }));
+          if (achievements.length === 0 || achievements.some((ach) => !ach.name)) {
+            throw new Error("Steam returned no usable achievement snapshot");
+          }
+          steamEntries.push({ gameId, achievements });
+        } catch (error) {
+          console.warn(`Failed to snapshot Steam achievements for ${gameId}:`, error);
+          failedSteamIds.push(gameId);
         }
+      }
+      if (failedSteamIds.length > 0) {
+        toast.error(t("settings.backup.steamSnapshotFailed", { games: failedSteamIds.join(", ") }));
+        return;
       }
 
       const result = await createAchievementsBackup(
@@ -430,6 +409,7 @@ const BackupSettings: React.FC = () => {
       setTimeout(() => setSuccessMessage(null), 5000);
     } catch (error) {
       console.error("Failed to create backup:", error);
+      toast.error(t("settings.backup.backupFailed"), { description: String(error) });
       setLastBackupPath("");
     } finally {
       setCreatingBackup(false);
@@ -590,7 +570,7 @@ const BackupSettings: React.FC = () => {
         strategy: (conflictStrategyByIndex[index] || "backup") as ConflictStrategy,
       }));
 
-      await applyAchievementsRestore(
+      const result = await applyAchievementsRestore(
         backupPath,
         selectedIndices,
         conflictResolutions,
@@ -600,8 +580,8 @@ const BackupSettings: React.FC = () => {
 
       setSuccessMessage(
         t("settings.backup.restoreSuccess", {
-          restored: selectedIndices.length,
-          skipped: 0,
+          restored: result.restoredEntries,
+          skipped: result.skippedEntries,
         }),
       );
       setTimeout(() => setSuccessMessage(null), 5000);
@@ -610,6 +590,9 @@ const BackupSettings: React.FC = () => {
       await loadRestorePreview(backupPath);
     } catch (error) {
       console.error("Failed to restore backup:", error);
+      toast.error(t("settings.backup.restoreFailed"), { description: String(error) });
+      await loadBackupCandidates();
+      await loadRestorePreview(backupPath);
     } finally {
       setRestoring(false);
     }
