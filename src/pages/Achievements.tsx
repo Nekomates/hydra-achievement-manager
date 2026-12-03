@@ -471,12 +471,14 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
   }, [game?.id]);
 
   useEffect(() => {
+    let active = true;
     const getSourceCacheKey = (gameId: number, sourcePath?: string | null) =>
       `${gameId}::${sourcePath || "auto"}`;
 
     const fetchAchievements = async () => {
       if (!game) {
         setGameAchievements([]);
+        setLoadingAchievements(false);
         return;
       }
 
@@ -486,24 +488,22 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
         !!preferredSourcePath && preferredSourcePath.startsWith("retroachievements://");
       const isXboxSourceSelected =
         !!preferredSourcePath && preferredSourcePath.startsWith("xbox://");
-      const steamAchievementSource = isSteamSourceSelected
-        ? await getSteamAchievementSource()
-        : null;
-      const sourceCacheKey = getSourceCacheKey(
-        game.id,
-        isSteamSourceSelected
-          ? `${preferredSourcePath}:${steamAchievementSource}`
-          : preferredSourcePath,
-      );
-      const cachedAchievements = achievementsSessionCache[sourceCacheKey];
-      if (cachedAchievements) {
-        setGameAchievements(cachedAchievements);
-        setLoadingAchievements(false);
-      } else {
-        setLoadingAchievements(true);
-      }
-
+      setLoadingAchievements(true);
       try {
+        const steamAchievementSource = isSteamSourceSelected
+          ? await getSteamAchievementSource()
+          : null;
+        if (!active) return;
+        const sourceCacheKey = getSourceCacheKey(
+          game.id,
+          isSteamSourceSelected
+            ? `${preferredSourcePath}:${steamAchievementSource}`
+            : preferredSourcePath,
+        );
+        const cachedAchievements = achievementsSessionCache[sourceCacheKey];
+        setGameAchievements(cachedAchievements ?? []);
+        if (cachedAchievements) setLoadingAchievements(false);
+
         const result = isXboxSourceSelected
           ? {
               achievements: await getXboxGameAchievements(
@@ -516,6 +516,7 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
               isSteamSourceSelected,
               isRetroAchievementsSourceSelected,
             );
+        if (!active) return;
         let achievements: Achievement[] = [];
         if (isXboxSourceSelected) {
           achievements = result.achievements.map((ach: any) => ({
@@ -688,14 +689,16 @@ const AchievementsContent: React.FC<AchievementsContentProps> = ({
           sourceStatusInitializedRef.current.add(sourceCacheKey);
         }
       } catch (error) {
+        if (!active) return;
         console.error("Error fetching achievements:", error);
         setGameAchievements([]);
       } finally {
-        setLoadingAchievements(false);
+        if (active) setLoadingAchievements(false);
       }
     };
 
     fetchAchievements();
+    return () => { active = false; };
   }, [game?.id, timeFormat, preferredSourcePath, settingsRevision]);
 
   const achievements = gameAchievements;
