@@ -242,13 +242,13 @@ const SettingsContent: React.FC = () => {
           setSteamApiKey={setSteamApiKey}
           steamIntegrationEnabled={steamIntegrationEnabled}
           setSteamIntegrationEnabled={setSteamIntegrationEnabled}
-          steamAchievementSource={steamAchievementSource}
-          setSteamAchievementSource={setSteamAchievementSource}
           hideSteamGamesWithoutAchievements={hideSteamGamesWithoutAchievements}
           setHideSteamGamesWithoutAchievements={setHideSteamGamesWithoutAchievements}
         />;
       case 'connections':
         return <ConnectionsSettings
+          steamAchievementSource={steamAchievementSource}
+          setSteamAchievementSource={setSteamAchievementSource}
           steamIntegrationEnabled={steamIntegrationEnabled}
           setSteamIntegrationEnabled={setSteamIntegrationEnabled}
           hideSteamGamesWithoutAchievements={hideSteamGamesWithoutAchievements}

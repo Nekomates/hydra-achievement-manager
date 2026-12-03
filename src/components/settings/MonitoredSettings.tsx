@@ -451,7 +451,9 @@ const MonitoredSettings: React.FC<MonitoredSettingsProps> = ({
         {isLinux && (
           <SegmentedControl
             value={activePathTab}
-            onChange={setActivePathTab}
+            onChange={(value) => {
+              if (value === 'global' || value === 'hydra') setActivePathTab(value);
+            }}
             options={[
               {
                 value: 'global',

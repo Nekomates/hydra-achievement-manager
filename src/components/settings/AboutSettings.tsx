@@ -1,4 +1,5 @@
 import React from "react";
+import { openExternal } from "../../tauri-api";
 import { GithubIcon, TwitterIcon } from "../Icons";
 import { useI18n } from "../../contexts/I18nContext";
 import { version as appVersion, versionDateTag as appVersionDateTag } from "../../../src-tauri/version.json";
@@ -9,17 +10,6 @@ import {
   SettingsRow,
   SettingsSection,
 } from "./shared";
-
-const openExternal = (url: string) => {
-  const w = window as Window & {
-    electronAPI?: { openExternal: (url: string) => void };
-  };
-  if (w.electronAPI?.openExternal) {
-    w.electronAPI.openExternal(url);
-  } else {
-    window.open(url, "_blank");
-  }
-};
 
 const CreatorCard: React.FC<{
   name: string;

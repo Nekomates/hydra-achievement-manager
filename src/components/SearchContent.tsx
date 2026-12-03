@@ -45,7 +45,7 @@ const SearchGameCard: React.FC<{ game: SteamSearchResult; onClick: () => void }>
     <GameCard
       title={game.name}
       imageUrl={imageUrl}
-      steamLogoId={!isRetro ? game.id : undefined}
+      steamLogoId={!isRetro ? String(game.id) : undefined}
       sourceIcon={<SourceIcon className="h-3.5 w-3.5" />}
       sourceLabel={sourceLabel}
       consoleName={game.consoleName}

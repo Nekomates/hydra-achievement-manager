@@ -207,6 +207,7 @@ export interface SteamGame {
 }
 
 export interface SteamAchievementData {
+  apiname: string;
   name: string;
   displayName: string;
   description: string;
@@ -245,6 +246,7 @@ export interface XboxGame {
   lastTimePlayed?: number | null;
   devices: string[];
   isXbox360: boolean;
+  isEventBased: boolean;
 }
 
 export interface XboxAchievement {

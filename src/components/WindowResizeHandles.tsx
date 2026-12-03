@@ -1,8 +1,8 @@
 import React from "react";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import type { ResizeDirection } from "@tauri-apps/api/window";
 
 const appWindow = getCurrentWebviewWindow();
+type ResizeDirection = Parameters<typeof appWindow.startResizeDragging>[0];
 
 const WindowResizeHandles: React.FC = () => {
   const startResize = (direction: ResizeDirection) => (event: React.MouseEvent) => {
